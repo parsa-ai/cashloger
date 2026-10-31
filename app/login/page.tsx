@@ -70,7 +70,7 @@ export default function LoginPage() {
     let seen = true
     try {
       seen = localStorage.getItem(INTRO_SEEN_KEY) === '1'
-    } catch {}
+    } catch { }
     // با خطای لینک یا گوگل برگشته؛ معرفی را دوباره نشان نده
     setShowIntro(!seen && !searchParams.get('error'))
   }, [searchParams])
@@ -79,7 +79,7 @@ export default function LoginPage() {
   const finishIntro = () => {
     try {
       localStorage.setItem(INTRO_SEEN_KEY, '1')
-    } catch {}
+    } catch { }
     setShowIntro(false)
     setMode('signup')
     setMessage(null)
@@ -260,13 +260,12 @@ export default function LoginPage() {
           between={
             <div className="mb-4 space-y-5">
               <div className="text-center">
-                <h1 className="text-[28px] font-bold">کش لاگر</h1>
+                <h1 className="text-[28px] font-bold">
+                  کش لاگر
+                </h1>
                 <p className="mt-1 text-[15px] text-muted-foreground">
                   دخل و خرجت، همیشه دم دستت
                 </p>
-                <Button type="button" variant="plain" size="nav" className="mt-1 font-medium" onClick={openIntro} disabled={isLoading}>
-                  کش لاگر چیه؟
-                </Button>
               </div>
               <Button type="button" size="lg" variant="secondary" className="w-full" onClick={handleGoogle} disabled={isLoading}>
                 <GoogleIcon />
