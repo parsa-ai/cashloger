@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogNav } from "@/components/ui/dialog"
 import { CategoryAvatar } from "@/components/web/Avatars"
 import { Chips } from "@/components/web/Chips"
+import { SafeDial, SafeDoor } from "@/components/web/Safe"
 import { ColorPicker } from "@/components/web/ColorPicker"
 import { EmptyState } from "@/components/web/EmptyState"
 import { Group, IconTile, Row } from "@/components/web/Group"
@@ -227,9 +228,9 @@ function BoxDetail({ box, stats, onEdit }: { box: Box; stats: BoxStats; onEdit: 
                 }
             />
             <DialogBody>
-                <section className="rounded-xl bg-card p-4">
-                    <div className="flex items-center gap-3">
-                        <CategoryAvatar label={box.label} color={box.color} size={44} />
+                <SafeDoor color={box.color} className="p-4">
+                    <div className="flex items-center gap-4">
+                        <SafeDial color={box.color} size={76} spin />
                         <div className="min-w-0 flex-1">
                             <p className="truncate text-[28px] leading-tight font-bold">
                                 <span className="num">{formatIn(stats.amount, display)}</span>
@@ -255,7 +256,7 @@ function BoxDetail({ box, stats, onEdit }: { box: Box; stats: BoxStats; onEdit: 
                             {unit.label}
                         </p>
                     )}
-                </section>
+                </SafeDoor>
 
                 <BoxTrade box={box} stats={stats} />
 
@@ -364,7 +365,7 @@ function BoxForm({ box, onDone }: { box?: Box; onDone: () => void }) {
 
                     <Group>
                         <div className="flex items-center gap-3 ps-3 pe-4">
-                            <CategoryAvatar label={trimmed || "؟"} color={color} size={36} />
+                            <SafeDial color={color} size={36} />
                             <input
                                 value={label}
                                 onChange={(e) => setLabel(e.target.value)}
@@ -461,6 +462,37 @@ function useBoxesTotal() {
     }, [stats])
 }
 
+// کارت گاوصندوق در شبکهٔ صفحهٔ صندوق‌ها: نام، پیچ، مقدار و ارزش به قیمت خرید
+function SafeCard({ box, stats, onOpen }: { box: Box; stats: BoxStats; onOpen: () => void }) {
+    const unit = useMoneyUnit()
+    const display = getUnit(box.unit)
+    return (
+        <button type="button" onClick={onOpen} className="press-scale block w-full text-right">
+            <SafeDoor color={box.color} className="flex flex-col items-center px-3 pt-3 pb-3">
+                <span className="w-full truncate text-center text-[15px] font-medium">{box.label}</span>
+                <span className="my-3">
+                    <SafeDial color={box.color} size={68} />
+                </span>
+                <span className="w-full truncate text-center text-[17px] font-semibold">
+                    <span className="num">{formatIn(stats.amount, display)}</span>
+                    <span className="ms-1 text-[13px] font-normal text-muted-foreground">{display.label}</span>
+                </span>
+                <span className="w-full truncate text-center text-[12px] text-muted-foreground">
+                    {stats.amount === 0 ? (
+                        "خالی"
+                    ) : stats.value === null ? (
+                        "بدون قیمت خرید"
+                    ) : (
+                        <>
+                            <span className="num">{formatMoney(stats.value, unit)}</span> {unit.label}
+                        </>
+                    )}
+                </span>
+            </SafeDoor>
+        </button>
+    )
+}
+
 // صفحهٔ صندوق‌ها: دارایی‌هایی به واحد دیگر (طلا، دلار، …) و بهای خریدشان
 export function BoxesView() {
     const unit = useMoneyUnit()
@@ -492,53 +524,21 @@ export function BoxesView() {
                 </section>
             )}
 
-            <Group>
-                {boxes.map((box) => {
-                    const s = stats.get(box.id) ?? EMPTY_STATS
-                    const display = getUnit(box.unit)
-                    return (
-                        <Row
-                            key={box.id}
-                            onClick={() => open(box.id)}
-                            leading={<CategoryAvatar label={box.label} color={box.color} size={32} />}
-                            title={box.label}
-                            subtitle={
-                                s.avgPrice && s.amount > 0 ? (
-                                    <>
-                                        میانگین هر {display.label}{" "}
-                                        <span className="num">{formatMoney(s.avgPrice * display.factor, unit)}</span>
-                                    </>
-                                ) : s.amount > 0 ? (
-                                    "بدون قیمت خرید"
-                                ) : (
-                                    "خالی"
-                                )
-                            }
-                            trailing={
-                                <span className="text-left leading-tight">
-                                    <span className="block text-[15px] font-semibold">
-                                        <span className="num">{formatIn(s.amount, display)}</span>{" "}
-                                        <span className="text-[13px] font-normal text-muted-foreground">{display.label}</span>
-                                    </span>
-                                    {s.value !== null && s.amount > 0 && (
-                                        <span className="num block text-[12px] text-muted-foreground">{formatMoney(s.value, unit)}</span>
-                                    )}
-                                </span>
-                            }
-                        />
-                    )
-                })}
-                <Row
+            <div className="grid grid-cols-2 gap-3">
+                {boxes.map((box) => (
+                    <SafeCard key={box.id} box={box} stats={stats.get(box.id) ?? EMPTY_STATS} onOpen={() => open(box.id)} />
+                ))}
+                <button
+                    type="button"
                     onClick={() => open()}
-                    leading={
-                        <span className="grid size-8 place-items-center rounded-full bg-tint text-primary">
-                            <Plus className="size-5" />
-                        </span>
-                    }
-                    title="صندوق جدید"
-                    tone="primary"
-                />
-            </Group>
+                    className="press-scale flex min-h-[188px] flex-col items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-fill-strong text-primary"
+                >
+                    <span className="grid size-11 place-items-center rounded-full bg-tint">
+                        <Plus className="size-6" />
+                    </span>
+                    <span className="text-[15px]">صندوق جدید</span>
+                </button>
+            </div>
 
             <BoxSheet />
         </div>

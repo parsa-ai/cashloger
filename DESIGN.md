@@ -77,7 +77,9 @@ fixed mascot blob that watches the password caret (`components/ui/password-field
 Each category gets a blob face on a circle of its color (`CategoryAvatar`). Empty states use a blob with an
 expression.
 
-Boxes (gold, dollar, …) and goals use the same flat grouped list and `CategoryAvatar` as categories. A sheet does
+Boxes (gold, dollar, …) are drawn as safes (`components/web/Safe.tsx`): a flat `SafeDoor` (inner frame tinted with
+the box color, corner bolts, two hinges on the start edge) around a `SafeDial` (graduated dial with a three-spoke
+handle in the box color), in a 2-column grid; anywhere a box appears in a row it uses a small `SafeDial`. A sheet does
 one thing per action: a segmented toggle picks the direction (خرید/فروش, واریز/برداشت), `Chips` pick the source
 or unit, one full-width button confirms, and the group footer says what will happen. A unit pill inside
 `QuantityInput` cycles units of the same kind (گرم → مثقال → سوت).
@@ -91,6 +93,7 @@ or unit, one full-width button confirms, and the group footer says what will hap
 | `animate-rise-in` | 260ms | Content appearing for the first time |
 | `animate-sheet-in` / `out` | 420 / 240ms | Bottom sheets (`--ease-ios`) |
 | `animate-toast-in` / `out` | 320 / 180ms | Toasts |
+| `animate-dial-spin` | 700ms | Safe dial turning once when a box sheet opens |
 | `press` / `press-row` / `press-scale` | instant down, 160–260ms up | Touch feedback |
 
 Rules: no overshoot or bounce on layout, no staggered lists, no width/height animation, and nothing

@@ -15,6 +15,7 @@ import { MoneyInput } from "@/components/web/MoneyInput"
 import { NavLink } from "@/components/web/NavLink"
 import { PersianCalendar } from "@/components/web/PersianCalendar"
 import { QuantityInput } from "@/components/web/QuantityInput"
+import { SafeDial } from "@/components/web/Safe"
 import { SegmentedControl } from "@/components/web/SegmentedControl"
 import { familyUnits, formatIn, freeAmount, getUnit, roundQty } from "@/lib/boxes"
 import { formatDeadline, fromDateKey, goalProgress, toDateKey } from "@/lib/goals"
@@ -132,7 +133,7 @@ function GoalBreakdown({ goal, cash }: { goal: Goal; cash: number }) {
                 return (
                     <Row
                         key={box.id}
-                        leading={<CategoryAvatar label={box.label} color={box.color} size={32} />}
+                        leading={<SafeDial color={box.color} size={32} />}
                         title={box.label}
                         subtitle={
                             <>
