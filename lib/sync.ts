@@ -9,6 +9,7 @@ export interface TransactionRow {
     id: string
     category_id: string | null
     goal_id: string | null
+    box_entry_id?: string | null
     kind: LogKind
     amount: number
     description: string | null
@@ -38,7 +39,7 @@ export interface LocalData {
     boxEntries: BoxEntry[]
 }
 
-export const TRANSACTION_COLUMNS = "id, category_id, goal_id, kind, amount, description, occurred_at"
+export const TRANSACTION_COLUMNS = "id, category_id, goal_id, box_entry_id, kind, amount, description, occurred_at"
 export const CATEGORY_COLUMNS = "id, kind, label, color, budget"
 export const GOAL_COLUMNS = "id, label, target, saved, color, deadline, holdings"
 export const BOX_COLUMNS = "id, label, unit, color"
@@ -76,6 +77,7 @@ export function rowToEntry(row: TransactionRow): LogEntry {
         id: row.id,
         key: row.category_id,
         goal: row.goal_id ?? null,
+        boxEntry: row.box_entry_id ?? null,
         date: new Date(row.occurred_at),
         visitors: Number(row.amount),
         description: row.description || undefined,
@@ -86,8 +88,9 @@ export function rowToEntry(row: TransactionRow): LogEntry {
 export function entryToRow(entry: LogEntry): TransactionRow {
     return {
         id: entry.id,
-        category_id: entry.goal ? null : entry.key,
+        category_id: entry.goal || entry.boxEntry ? null : entry.key,
         goal_id: entry.goal ?? null,
+        box_entry_id: entry.boxEntry ?? null,
         kind: entry.mode === "increase" ? "income" : "cost",
         amount: entry.visitors,
         description: entry.description || null,
@@ -123,7 +126,7 @@ export function sameData(a: LocalData, b: LocalData) {
     )
         return false
     const entryKey = (e: LogEntry) =>
-        `${e.id}|${e.key}|${e.goal ?? ""}|${e.date.getTime()}|${e.visitors}|${e.description ?? ""}|${e.mode}`
+        `${e.id}|${e.key}|${e.goal ?? ""}|${e.boxEntry ?? ""}|${e.date.getTime()}|${e.visitors}|${e.description ?? ""}|${e.mode}`
     const categoryKey = (c: Category) => `${c.id}|${c.kind}|${c.label}|${c.color}|${c.budget ?? ""}`
     const holdingsKey = (g: Goal) => (g.holdings ?? []).map((h) => `${h.box_id}:${h.amount}`).join(",")
     const goalKey = (g: Goal) =>
@@ -192,13 +195,16 @@ export function applyOp(data: LocalData, op: Op): LocalData {
                 boxes: exists ? data.boxes.map((b) => (b.id === op.row.id ? op.row : b)) : [...data.boxes, op.row],
             }
         }
-        // خرید و فروش‌هایش هم حذف می‌شوند؛ سهمش در اهداف را store جداگانه (با goal.upsert) برمی‌دارد
-        case "box.delete":
+        // خرید و فروش‌ها و تراکنش‌هایشان هم حذف می‌شوند؛ سهمش در اهداف را store جداگانه (با goal.upsert) برمی‌دارد
+        case "box.delete": {
+            const removed = new Set(data.boxEntries.filter((e) => e.box_id === op.id).map((e) => e.id))
             return {
                 ...data,
                 boxes: data.boxes.filter((b) => b.id !== op.id),
                 boxEntries: data.boxEntries.filter((e) => e.box_id !== op.id),
+                entries: data.entries.filter((e) => !e.boxEntry || !removed.has(e.boxEntry)),
             }
+        }
         case "boxtx.upsert": {
             const exists = data.boxEntries.some((e) => e.id === op.row.id)
             return {
@@ -208,8 +214,13 @@ export function applyOp(data: LocalData, op: Op): LocalData {
                     : [...data.boxEntries, op.row],
             }
         }
+        // تراکنشش هم حذف می‌شود (در دیتابیس با on delete cascade)
         case "boxtx.delete":
-            return { ...data, boxEntries: data.boxEntries.filter((e) => e.id !== op.id) }
+            return {
+                ...data,
+                boxEntries: data.boxEntries.filter((e) => e.id !== op.id),
+                entries: data.entries.filter((e) => e.boxEntry !== op.id),
+            }
     }
 }
 
@@ -263,6 +274,8 @@ async function send(supabase: SupabaseClient, op: Op): Promise<{ error: RemoteEr
             if (error && op.row.category_id && (error.code === "42501" || error.code === "23503")) {
                 return supabase.from("transactions").upsert({ ...op.row, category_id: null }, { onConflict: "id" })
             }
+            // خرید/فروشش در این فاصله حذف شده؛ تراکنشش هم نباید بماند
+            if (error && op.row.box_entry_id && error.code === "23503") return { error: null, status }
             return { error, status }
         }
         case "tx.delete":
@@ -358,7 +371,7 @@ export function loadSnapshot(userId: string) {
         if (!raw) return null
         const snapshot = JSON.parse(raw) as Snapshot
         return {
-            entries: snapshot.entries.map((e) => ({ ...e, goal: e.goal ?? null, date: new Date(e.date) })),
+            entries: snapshot.entries.map((e) => ({ ...e, goal: e.goal ?? null, boxEntry: e.boxEntry ?? null, date: new Date(e.date) })),
             categories: snapshot.categories,
             goals: (snapshot.goals ?? []).map((g) => ({ ...g, holdings: g.holdings ?? [] })),
             boxes: (snapshot.boxes ?? []).map(normalizeBox),

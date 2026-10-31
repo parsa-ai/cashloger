@@ -12,16 +12,30 @@ import { Row } from "@/components/web/Group"
 import { useViewActive } from "@/components/web/ViewActive"
 import { formatMoney } from "@/lib/money"
 import { UNCATEGORIZED_COLOR } from "@/lib/palette"
-import { Category, ChartItem, LogEntry } from "@/lib/types"
+import { Box, Category, ChartItem, LogEntry } from "@/lib/types"
 import { cn, UNCATEGORIZED_LABEL } from "@/lib/utils"
 import { useMoneyUnit } from "@/store/useMoneyUnitStore"
 
-export function buildChartItems(entries: LogEntry[], categories: Category[], isCosts: boolean): ChartItem[] {
+// boxByEntry: خرید و فروش صندوق‌ها هر کدام برش صندوق خودشان را می‌گیرند (به رنگ و نام صندوق)
+export function buildChartItems(
+    entries: LogEntry[],
+    categories: Category[],
+    isCosts: boolean,
+    boxByEntry?: Map<string, Box>
+): ChartItem[] {
     const mode = isCosts ? "decrease" : "increase"
     const totals = new Map<string | null, number>()
+    const boxTotals = new Map<string, { box: Box; total: number }>()
     for (const entry of entries) {
         // واریز و برداشت اهداف پس‌انداز درآمد یا هزینه حساب نمی‌شوند
         if (entry.mode !== mode || entry.goal) continue
+        const box = entry.boxEntry ? boxByEntry?.get(entry.boxEntry) : undefined
+        if (box) {
+            const item = boxTotals.get(box.id) ?? { box, total: 0 }
+            item.total += entry.visitors
+            boxTotals.set(box.id, item)
+            continue
+        }
         const key = entry.key && categories.some((c) => c.id === entry.key) ? entry.key : null
         totals.set(key, (totals.get(key) ?? 0) + entry.visitors)
     }
@@ -29,6 +43,10 @@ export function buildChartItems(entries: LogEntry[], categories: Category[], isC
     const items: ChartItem[] = categories
         .filter((c) => totals.get(c.id))
         .map((c) => ({ id: c.id, category: c.label, visitors: totals.get(c.id)!, fill: c.color }))
+
+    for (const { box, total } of boxTotals.values()) {
+        items.push({ id: `box:${box.id}`, category: box.label, visitors: total, fill: box.color })
+    }
 
     const uncategorized = totals.get(null)
     if (uncategorized) {

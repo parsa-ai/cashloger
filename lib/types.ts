@@ -10,6 +10,8 @@ export interface LogEntry {
     mode: "increase" | "decrease";
     // واریز به هدف پس‌انداز (decrease) یا برداشت از آن (increase)؛ این‌ها دسته ندارند
     goal?: string | null;
+    // خرید (decrease) یا فروش (increase) صندوق؛ شناسهٔ همان خرید/فروش در BoxEntry. این‌ها هم دسته ندارند
+    boxEntry?: string | null;
 }
 export interface MonthlyLog {
     month: string;

@@ -43,7 +43,9 @@ the sync engine in `lib/sync.ts`:
 
 Naming quirk: `LogEntry` uses legacy field names — `key` = category id (null if category deleted),
 `visitors` = amount, `mode: "increase" | "decrease"` = income/cost. `rowToEntry`/`entryToRow` map to DB
-columns (`category_id`, `amount`, `kind: "income" | "cost"`, `occurred_at`). `logs` is entries grouped by
+columns (`category_id`, `amount`, `kind: "income" | "cost"`, `occurred_at`).
+Goal deposits/withdrawals (`goal`) and box buys/sells (`boxEntry` → `box_entries.id`, cost/income of amount × price)
+are also transactions without a category; box ones are created and deleted with their box entry, never edited directly. `logs` is entries grouped by
 Persian year/month (`getPersianYearMonth` in `lib/utils.ts`); `store/selectors.ts` reads a month from it.
 
 ### Supabase

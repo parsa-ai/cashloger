@@ -1,6 +1,6 @@
 import { oklchToHex, UNCATEGORIZED_COLOR } from "@/lib/palette"
 import { MoneyUnit, toUnit, unitDecimals } from "@/lib/money"
-import { Category, Goal, LogEntry } from "@/lib/types"
+import { Box, Category, Goal, LogEntry } from "@/lib/types"
 import { getPersianYearMonth, UNCATEGORIZED_LABEL } from "@/lib/utils"
 
 const MONEY_FORMAT = "#,##0"
@@ -32,7 +32,9 @@ export async function exportToExcel(
     categories: Category[],
     goals: Goal[],
     fileName: string,
-    unit: MoneyUnit
+    unit: MoneyUnit,
+    // صندوقِ هر خرید/فروش، تا تراکنشش به نام صندوق نوشته شود
+    boxByEntry: Map<string, Box> = new Map()
 ) {
     const { default: ExcelJS } = await import("exceljs")
 
@@ -43,7 +45,11 @@ export async function exportToExcel(
     const money = (toman: number) => Number(toUnit(toman, unit).toFixed(unitDecimals(unit)))
     // تراکنش هدف به جای دسته، خود هدف را نشان می‌دهد
     const categoryOf = (entry: LogEntry): { label: string; color: string } | undefined =>
-        entry.goal ? goals.find((g) => g.id === entry.goal) : categories.find((c) => c.id === entry.key)
+        entry.goal
+            ? goals.find((g) => g.id === entry.goal)
+            : entry.boxEntry
+              ? boxByEntry.get(entry.boxEntry)
+              : categories.find((c) => c.id === entry.key)
     const sorted = [...entries].sort((a, b) => a.date.getTime() - b.date.getTime())
 
     const styleHeader = (sheet: import("exceljs").Worksheet) => {
@@ -71,7 +77,11 @@ export async function exportToExcel(
         const row = txSheet.addRow({
             fa: persianDate(entry.date),
             date: entry.date,
-            kind: entry.goal ? (isIncome ? "برداشت از پس‌انداز" : "پس‌انداز") : isIncome ? "درآمد" : "هزینه",
+            kind: entry.goal
+                ? isIncome ? "برداشت از پس‌انداز" : "پس‌انداز"
+                : entry.boxEntry
+                  ? isIncome ? "فروش صندوق" : "خرید صندوق"
+                  : isIncome ? "درآمد" : "هزینه",
             category: category?.label ?? UNCATEGORIZED_LABEL,
             amount: money(isIncome ? entry.visitors : -entry.visitors),
             description: entry.description ?? "",
@@ -131,7 +141,7 @@ export async function exportToExcel(
     ]
     const rows = [...categories, null].map((category) => {
         const matching = entries.filter((e) =>
-            category ? e.key === category.id : !e.goal && !categories.some((c) => c.id === e.key)
+            category ? e.key === category.id : !e.goal && !e.boxEntry && !categories.some((c) => c.id === e.key)
         )
         return { category, matching }
     })

@@ -14,7 +14,7 @@ import {
   saveSnapshot,
   sessionState,
 } from "@/lib/sync";
-import { roundQty } from "@/lib/boxes";
+import { formatIn, getUnit, roundQty } from "@/lib/boxes";
 import { Box, BoxEntry, Category, Goal, LogEntry, LogKind, YearlyLog } from "@/lib/types";
 import { getPersianYearMonth } from "@/lib/utils";
 import { toast } from "@/store/useToastStore";
@@ -145,6 +145,30 @@ export const useLogStore = create<LogStore>()((set, get) => {
 
   // پیام «دوباره وارد شو» فقط یک بار، نه با هر تلاش دوباره
   let sessionWarned = false;
+
+  // خرید/فروش صندوق و تراکنشش (خرید = هزینه، فروش = درآمد به مبلغ مقدار × قیمت). اول خود خرید/فروش
+  // فرستاده می‌شود چون تراکنش به آن اشاره می‌کند
+  const commitBoxEntry = (entry: BoxEntry) => {
+    commit({ opId: newOpId(), type: "boxtx.upsert", row: entry });
+    const value = entry.price ? Math.round(entry.amount * entry.price) : 0;
+    if (value <= 0) return;
+    const box = get().boxes.find((b) => b.id === entry.box_id);
+    const unit = getUnit(box?.unit ?? "piece");
+    commit({
+      opId: newOpId(),
+      type: "tx.upsert",
+      row: entryToRow({
+        id: crypto.randomUUID(),
+        key: null,
+        goal: null,
+        boxEntry: entry.id,
+        visitors: value,
+        date: new Date(entry.occurred_at),
+        description: `${formatIn(entry.amount, unit)} ${unit.label}`,
+        mode: entry.kind === "buy" ? "decrease" : "increase",
+      }),
+    });
+  };
 
   return {
     ...emptyState,
@@ -361,22 +385,18 @@ export const useLogStore = create<LogStore>()((set, get) => {
 
     addBoxEntry: (entry) => {
       const id = crypto.randomUUID();
-      commit({
-        opId: newOpId(),
-        type: "boxtx.upsert",
-        row: {
-          ...entry,
-          id,
-          amount: roundQty(entry.amount),
-          price: entry.price || null,
-          occurred_at: entry.occurred_at ?? new Date().toISOString(),
-        },
+      commitBoxEntry({
+        ...entry,
+        id,
+        amount: roundQty(entry.amount),
+        price: entry.price || null,
+        occurred_at: entry.occurred_at ?? new Date().toISOString(),
       });
       return id;
     },
 
     restoreBoxEntry: (entry) => {
-      commit({ opId: newOpId(), type: "boxtx.upsert", row: entry });
+      commitBoxEntry(entry);
     },
 
     removeBoxEntry: (id) => {

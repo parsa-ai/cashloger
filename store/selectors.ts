@@ -3,7 +3,7 @@ import { useMemo } from "react"
 import { allBoxStats, holdingsValue } from "@/lib/boxes"
 import { goalBalances } from "@/lib/goals"
 import { getPersianYearMonth } from "@/lib/utils"
-import { LogEntry, LogKind } from "@/lib/types"
+import { Box, LogEntry, LogKind } from "@/lib/types"
 import { useLogStore } from "@/store/useChartStore"
 
 const EMPTY: LogEntry[] = []
@@ -54,23 +54,19 @@ export function useGoalTotals() {
     }, [goals, stats, balances])
 }
 
-// مبلغ خرید و فروش صندوق‌ها در ماه شمسیِ تاریخ داده‌شده؛ خرید هزینه و فروش درآمد ماه است
-export function useMonthBoxTrades(date: Date) {
+// صندوقِ هر خرید/فروش (شناسهٔ BoxEntry ← Box)، برای نمایش تراکنش‌های صندوق
+export function useBoxByEntry() {
+    const boxes = useLogStore((s) => s.boxes)
     const entries = useLogStore((s) => s.boxEntries)
-    const { year, month } = getPersianYearMonth(date)
     return useMemo(() => {
-        let bought = 0
-        let sold = 0
+        const byId = new Map(boxes.map((b) => [b.id, b]))
+        const map = new Map<string, Box>()
         for (const e of entries) {
-            if (!e.price) continue
-            const p = getPersianYearMonth(new Date(e.occurred_at))
-            if (p.year !== year || p.month !== month) continue
-            const value = Math.round(e.amount * e.price)
-            if (e.kind === "buy") bought += value
-            else sold += value
+            const box = byId.get(e.box_id)
+            if (box) map.set(e.id, box)
         }
-        return { bought, sold }
-    }, [entries, year, month])
+        return map
+    }, [boxes, entries])
 }
 
 // مقدار و بهای خرید هر صندوق از روی خرید و فروش‌هایش

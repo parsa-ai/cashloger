@@ -8,7 +8,7 @@ import { Dialog, DialogBody, DialogContent, DialogNav } from "@/components/ui/di
 import { Group, Row } from "@/components/web/Group"
 import { exportToExcel } from "@/lib/exportExcel"
 import { cn, formatMonthTitle, getPersianYearMonth, haptic } from "@/lib/utils"
-import { useMonthEntries } from "@/store/selectors"
+import { useBoxByEntry, useMonthEntries } from "@/store/selectors"
 import { useLogStore } from "@/store/useChartStore"
 import { useMoneyUnit } from "@/store/useMoneyUnitStore"
 import { toast } from "@/store/useToastStore"
@@ -34,6 +34,7 @@ export function ExportSheet({ open, onOpenChange: setOpen }: { open: boolean; on
     const goals = useLogStore((s) => s.goals)
     const date = useDateStore((s) => s.date) || new Date()
     const monthEntries = useMonthEntries(date)
+    const boxByEntry = useBoxByEntry()
 
     const entries = scope === "month" ? monthEntries : allEntries
 
@@ -42,7 +43,7 @@ export function ExportSheet({ open, onOpenChange: setOpen }: { open: boolean; on
         try {
             const { year, month } = getPersianYearMonth(date)
             const fileName = scope === "month" ? `cashlog-${year}-${month}.xlsx` : "cashlog-all.xlsx"
-            await exportToExcel(entries, categories, goals, fileName, unit)
+            await exportToExcel(entries, categories, goals, fileName, unit, boxByEntry)
             haptic([10, 40, 10])
             toast("فایل اکسل آماده شد", "success")
             setOpen(false)

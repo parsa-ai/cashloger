@@ -12,7 +12,7 @@ import { TransactionRow } from "@/components/web/TransactionRow"
 import { formatMoney } from "@/lib/money"
 import { LogEntry } from "@/lib/types"
 import { formatDayTitle } from "@/lib/utils"
-import { useMonthEntries } from "@/store/selectors"
+import { useBoxByEntry, useMonthEntries } from "@/store/selectors"
 import { useLogStore } from "@/store/useChartStore"
 import { useUiStore } from "@/store/useUiStore"
 import useDateStore from "@/store/useYearStore"
@@ -31,6 +31,7 @@ export function TransactionList() {
     const goals = useLogStore((s) => s.goals)
     const date = useDateStore((s) => s.date) || new Date()
     const entries = useMonthEntries(date)
+    const boxByEntry = useBoxByEntry()
 
     // گروه‌بندی بر اساس روز، جدیدترین اول
     const days = useMemo(() => {
@@ -41,7 +42,7 @@ export function TransactionList() {
             if (filter !== "all" && (filter === "cost" ? e.mode !== "decrease" : e.mode !== "increase")) return false
             if (!q) return true
             return (
-                (labels.get(e.goal ?? e.key ?? "") ?? "").includes(q) ||
+                (labels.get(e.goal ?? e.key ?? "") ?? (e.boxEntry && boxByEntry.get(e.boxEntry)?.label) ?? "").includes(q) ||
                 (e.description ?? "").includes(q) ||
                 String(e.visitors).includes(q)
             )
@@ -52,7 +53,7 @@ export function TransactionList() {
             groups.set(key, [...(groups.get(key) ?? []), entry])
         }
         return [...groups.values()]
-    }, [entries, filter, query, categories, goals])
+    }, [entries, filter, query, categories, goals, boxByEntry])
 
     return (
         <div className="space-y-4">
@@ -123,6 +124,7 @@ export function TransactionList() {
                                     entry={entry}
                                     category={categories.find((c) => c.id === entry.key)}
                                     goal={entry.goal ? goals.find((g) => g.id === entry.goal) : undefined}
+                                    box={entry.boxEntry ? boxByEntry.get(entry.boxEntry) : undefined}
                                 />
                             ))}
                         </Group>
