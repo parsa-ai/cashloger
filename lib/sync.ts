@@ -3,7 +3,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { normalizeColor } from "@/lib/palette"
-import { Box, Category, Goal, LogEntry, LogKind } from "@/lib/types"
+import { Box, BoxEntry, Category, Goal, LogEntry, LogKind } from "@/lib/types"
 
 export interface TransactionRow {
     id: string
@@ -26,6 +26,8 @@ export type Op = { opId: string } & (
     | { type: "goal.delete"; id: string }
     | { type: "box.upsert"; row: Box }
     | { type: "box.delete"; id: string }
+    | { type: "boxtx.upsert"; row: BoxEntry }
+    | { type: "boxtx.delete"; id: string }
 )
 
 export interface LocalData {
@@ -33,12 +35,14 @@ export interface LocalData {
     categories: Category[]
     goals: Goal[]
     boxes: Box[]
+    boxEntries: BoxEntry[]
 }
 
 export const TRANSACTION_COLUMNS = "id, category_id, goal_id, kind, amount, description, occurred_at"
 export const CATEGORY_COLUMNS = "id, kind, label, color, budget"
 export const GOAL_COLUMNS = "id, label, target, saved, color, deadline, holdings"
-export const BOX_COLUMNS = "id, label, unit, amount, price, color"
+export const BOX_COLUMNS = "id, label, unit, color"
+export const BOX_ENTRY_COLUMNS = "id, box_id, kind, amount, price, occurred_at"
 
 // numeric در Postgres به شکل رشته برمی‌گردد
 export function normalizeGoal(g: Goal): Goal {
@@ -54,11 +58,16 @@ export function normalizeGoal(g: Goal): Goal {
 }
 
 export function normalizeBox(b: Box): Box {
+    return { id: b.id, label: b.label, unit: b.unit, color: normalizeColor(b.color) }
+}
+
+export function normalizeBoxEntry(e: BoxEntry): BoxEntry {
     return {
-        ...b,
-        amount: Number(b.amount),
-        price: b.price == null ? null : Number(b.price),
-        color: normalizeColor(b.color),
+        ...e,
+        amount: Number(e.amount),
+        price: e.price == null ? null : Number(e.price),
+        // تاریخ سرور و محلی یک شکل باشند تا مقایسه و مرتب‌سازی درست کار کند
+        occurred_at: new Date(e.occurred_at).toISOString(),
     }
 }
 
@@ -109,7 +118,8 @@ export function sameData(a: LocalData, b: LocalData) {
         a.entries.length !== b.entries.length ||
         a.categories.length !== b.categories.length ||
         a.goals.length !== b.goals.length ||
-        a.boxes.length !== b.boxes.length
+        a.boxes.length !== b.boxes.length ||
+        a.boxEntries.length !== b.boxEntries.length
     )
         return false
     const entryKey = (e: LogEntry) =>
@@ -118,12 +128,14 @@ export function sameData(a: LocalData, b: LocalData) {
     const holdingsKey = (g: Goal) => (g.holdings ?? []).map((h) => `${h.box_id}:${h.amount}`).join(",")
     const goalKey = (g: Goal) =>
         `${g.id}|${g.label}|${g.target}|${g.saved}|${g.color}|${g.deadline ?? ""}|${holdingsKey(g)}`
-    const boxKey = (x: Box) => `${x.id}|${x.label}|${x.unit}|${x.amount}|${x.price ?? ""}|${x.color}`
+    const boxKey = (x: Box) => `${x.id}|${x.label}|${x.unit}|${x.color}`
+    const boxEntryKey = (x: BoxEntry) => `${x.id}|${x.box_id}|${x.kind}|${x.amount}|${x.price ?? ""}|${x.occurred_at}`
     return (
         a.entries.every((e, i) => entryKey(e) === entryKey(b.entries[i])) &&
         a.categories.every((c, i) => categoryKey(c) === categoryKey(b.categories[i])) &&
         a.goals.every((g, i) => goalKey(g) === goalKey(b.goals[i])) &&
-        a.boxes.every((x, i) => boxKey(x) === boxKey(b.boxes[i]))
+        a.boxes.every((x, i) => boxKey(x) === boxKey(b.boxes[i])) &&
+        a.boxEntries.every((x, i) => boxEntryKey(x) === boxEntryKey(b.boxEntries[i]))
     )
 }
 
@@ -180,9 +192,24 @@ export function applyOp(data: LocalData, op: Op): LocalData {
                 boxes: exists ? data.boxes.map((b) => (b.id === op.row.id ? op.row : b)) : [...data.boxes, op.row],
             }
         }
-        // سهمش در اهداف را store جداگانه (با goal.upsert) برمی‌دارد
+        // خرید و فروش‌هایش هم حذف می‌شوند؛ سهمش در اهداف را store جداگانه (با goal.upsert) برمی‌دارد
         case "box.delete":
-            return { ...data, boxes: data.boxes.filter((b) => b.id !== op.id) }
+            return {
+                ...data,
+                boxes: data.boxes.filter((b) => b.id !== op.id),
+                boxEntries: data.boxEntries.filter((e) => e.box_id !== op.id),
+            }
+        case "boxtx.upsert": {
+            const exists = data.boxEntries.some((e) => e.id === op.row.id)
+            return {
+                ...data,
+                boxEntries: exists
+                    ? data.boxEntries.map((e) => (e.id === op.row.id ? op.row : e))
+                    : [...data.boxEntries, op.row],
+            }
+        }
+        case "boxtx.delete":
+            return { ...data, boxEntries: data.boxEntries.filter((e) => e.id !== op.id) }
     }
 }
 
@@ -252,6 +279,10 @@ async function send(supabase: SupabaseClient, op: Op): Promise<{ error: RemoteEr
             return supabase.from("boxes").upsert(op.row, { onConflict: "id" })
         case "box.delete":
             return supabase.from("boxes").delete().eq("id", op.id)
+        case "boxtx.upsert":
+            return supabase.from("box_entries").upsert(op.row, { onConflict: "id" })
+        case "boxtx.delete":
+            return supabase.from("box_entries").delete().eq("id", op.id)
     }
 }
 
@@ -277,13 +308,14 @@ export async function fetchRemote(
     supabase: SupabaseClient
 ): Promise<{ ok: true; data: LocalData } | { ok: false; network: boolean; message: string }> {
     try {
-        const [categoriesRes, transactionsRes, goalsRes, boxesRes] = await Promise.all([
+        const [categoriesRes, transactionsRes, goalsRes, boxesRes, boxEntriesRes] = await Promise.all([
             supabase.from("categories").select(CATEGORY_COLUMNS).order("created_at"),
             supabase.from("transactions").select(TRANSACTION_COLUMNS).order("occurred_at"),
             supabase.from("goals").select(GOAL_COLUMNS).order("created_at"),
             supabase.from("boxes").select(BOX_COLUMNS).order("created_at"),
+            supabase.from("box_entries").select(BOX_ENTRY_COLUMNS).order("occurred_at").order("created_at"),
         ])
-        const failed = [categoriesRes, transactionsRes, goalsRes, boxesRes].find((r) => r.error)
+        const failed = [categoriesRes, transactionsRes, goalsRes, boxesRes, boxEntriesRes].find((r) => r.error)
         if (failed?.error) {
             return { ok: false, network: isNetworkError(failed.error, failed.status), message: failed.error.message }
         }
@@ -298,6 +330,7 @@ export async function fetchRemote(
                 entries: (transactionsRes.data as TransactionRow[]).map(rowToEntry),
                 goals: (goalsRes.data as Goal[]).map(normalizeGoal),
                 boxes: (boxesRes.data as Box[]).map(normalizeBox),
+                boxEntries: (boxEntriesRes.data as BoxEntry[]).map(normalizeBoxEntry),
             },
         }
     } catch (err) {
@@ -314,6 +347,7 @@ interface Snapshot {
     // ذخیره‌های قدیمی هدف نداشتند
     goals?: Goal[]
     boxes?: Box[]
+    boxEntries?: BoxEntry[]
     queue: Op[]
     lastSyncedAt: number | null
 }
@@ -327,8 +361,10 @@ export function loadSnapshot(userId: string) {
             entries: snapshot.entries.map((e) => ({ ...e, goal: e.goal ?? null, date: new Date(e.date) })),
             categories: snapshot.categories,
             goals: (snapshot.goals ?? []).map((g) => ({ ...g, holdings: g.holdings ?? [] })),
-            boxes: snapshot.boxes ?? [],
-            queue: snapshot.queue,
+            boxes: (snapshot.boxes ?? []).map(normalizeBox),
+            boxEntries: snapshot.boxEntries ?? [],
+            // عملیات صندوق با قیمت ثابت (نسخهٔ قبل) دیگر با جدول جور نیست
+            queue: snapshot.queue.filter((op) => op.type !== "box.upsert" || !("amount" in op.row)),
             lastSyncedAt: snapshot.lastSyncedAt,
         }
     } catch {
@@ -343,6 +379,7 @@ export function saveSnapshot(
         categories: Category[]
         goals: Goal[]
         boxes: Box[]
+        boxEntries: BoxEntry[]
         queue: Op[]
         lastSyncedAt: number | null
     }
@@ -353,6 +390,7 @@ export function saveSnapshot(
             categories: data.categories,
             goals: data.goals,
             boxes: data.boxes,
+            boxEntries: data.boxEntries,
             queue: data.queue,
             lastSyncedAt: data.lastSyncedAt,
         }

@@ -1,6 +1,6 @@
 import { useMemo } from "react"
 
-import { holdingsValue } from "@/lib/boxes"
+import { allBoxStats, holdingsValue } from "@/lib/boxes"
 import { goalBalances } from "@/lib/goals"
 import { getPersianYearMonth } from "@/lib/utils"
 import { LogEntry, LogKind } from "@/lib/types"
@@ -41,15 +41,22 @@ export function useGoalBalances() {
 // پس‌انداز هر هدف: نقد (از useGoalBalances) + ارزش سهم صندوق‌ها، به تومان
 export function useGoalTotals() {
     const goals = useLogStore((s) => s.goals)
-    const boxes = useLogStore((s) => s.boxes)
+    const stats = useBoxStats()
     const balances = useGoalBalances()
     return useMemo(() => {
         const totals = new Map<string, { cash: number; holdings: number; total: number }>()
         for (const goal of goals) {
             const cash = balances.get(goal.id) ?? 0
-            const holdings = holdingsValue(goal, boxes)
+            const holdings = holdingsValue(goal, stats)
             totals.set(goal.id, { cash, holdings, total: cash + holdings })
         }
         return totals
-    }, [goals, boxes, balances])
+    }, [goals, stats, balances])
+}
+
+// مقدار و بهای خرید هر صندوق از روی خرید و فروش‌هایش
+export function useBoxStats() {
+    const boxes = useLogStore((s) => s.boxes)
+    const entries = useLogStore((s) => s.boxEntries)
+    return useMemo(() => allBoxStats(boxes, entries), [boxes, entries])
 }

@@ -13,13 +13,13 @@ import { Group, IconTile, Row } from "@/components/web/Group"
 import { MoneyInput } from "@/components/web/MoneyInput"
 import { PersianCalendar } from "@/components/web/PersianCalendar"
 import { QuantityInput } from "@/components/web/QuantityInput"
-import { boxValue, formatQty, freeAmount, roundQty } from "@/lib/boxes"
+import { formatIn, freeAmount, getUnit, roundQty } from "@/lib/boxes"
 import { formatDeadline, fromDateKey, goalProgress, toDateKey } from "@/lib/goals"
 import { formatAmountWords, formatMoney } from "@/lib/money"
 import { suggestColor } from "@/lib/palette"
 import { Goal } from "@/lib/types"
 import { cn, haptic } from "@/lib/utils"
-import { useGoalTotals } from "@/store/selectors"
+import { useBoxStats, useGoalTotals } from "@/store/selectors"
 import { useLogStore } from "@/store/useChartStore"
 import { toast } from "@/store/useToastStore"
 import { useMoneyUnit } from "@/store/useMoneyUnitStore"
@@ -103,6 +103,7 @@ function GoalHoldings({ goal, saved }: { goal: Goal; saved: number }) {
     const unit = useMoneyUnit()
     const boxes = useLogStore((s) => s.boxes)
     const goals = useLogStore((s) => s.goals)
+    const stats = useBoxStats()
     const setGoalHolding = useLogStore((s) => s.setGoalHolding)
     const [adding, setAdding] = useState(false)
     const [boxId, setBoxId] = useState<string | null>(null)
@@ -115,36 +116,43 @@ function GoalHoldings({ goal, saved }: { goal: Goal; saved: number }) {
     const selected = boxes.find((b) => b.id === boxId) ?? boxes[0]
     const current = selected ? (goal.holdings.find((h) => h.box_id === selected.id)?.amount ?? 0) : 0
     // آنچه از این صندوق هنوز به هیچ هدفی نرفته
-    const available = selected ? Math.max(0, roundQty(freeAmount(selected, goals, goal.id) - current)) : 0
+    const selectedStats = selected ? stats.get(selected.id) : undefined
+    const selectedUnit = getUnit(selected?.unit ?? "piece")
+    const available = selected
+        ? Math.max(0, roundQty(freeAmount(selected.id, selectedStats?.amount ?? 0, goals, goal.id) - current))
+        : 0
 
+    // مقدار به واحد نمایش صندوق وارد و به واحد پایه ذخیره می‌شود
     const add = () => {
         if (!selected || !amount) return
-        const value = Math.min(amount, available)
+        const value = Math.min(roundQty(amount * selectedUnit.factor), available)
         if (value <= 0) return
         setGoalHolding(goal.id, selected.id, current + value)
         setAmount(null)
         setAdding(false)
 
         const undo = { label: "برگرداندن", onClick: () => setGoalHolding(goal.id, selected.id, current) }
-        const added = boxValue(selected, value) ?? 0
+        const added = selectedStats?.avgPrice ? Math.round(value * selectedStats.avgPrice) : 0
         if (saved < goal.target && saved + added >= goal.target) {
             haptic([10, 40, 10, 40, 10])
             toast(`به هدف «${goal.label}» رسیدی`, "success", undo)
         } else {
             haptic([10, 40, 10])
-            toast(`${formatQty(value)} ${selected.unit} ${selected.label} به هدف اضافه شد`, "success", undo)
+            toast(`${formatIn(value, selectedUnit)} ${selectedUnit.label} ${selected.label} به هدف اضافه شد`, "success", undo)
         }
     }
 
     const footer = adding && selected
-        ? `آزاد: ${formatQty(available)} ${selected.unit}${selected.price ? "" : " · این صندوق قیمت ندارد و در پیشرفت هدف حساب نمی‌شود"}`
+        ? `آزاد: ${formatIn(available, selectedUnit)} ${selectedUnit.label}${selectedStats?.avgPrice ? " · به میانگین قیمت خرید حساب می‌شود" : " · این صندوق قیمت خرید ندارد و در پیشرفت هدف حساب نمی‌شود"}`
         : "از خود صندوق کم نمی‌شود؛ فقط برای این هدف کنار گذاشته می‌شود."
 
     return (
         <div className="space-y-3">
             <Group title="از صندوق‌ها" footer={footer}>
                 {rows.map(({ box, amount }) => {
-                    const value = boxValue(box, amount)
+                    const boxStats = stats.get(box.id)
+                    const value = boxStats?.avgPrice ? Math.round(Math.min(amount, boxStats.amount) * boxStats.avgPrice) : null
+                    const display = getUnit(box.unit)
                     return (
                         <Row
                             key={box.id}
@@ -152,7 +160,7 @@ function GoalHoldings({ goal, saved }: { goal: Goal; saved: number }) {
                             title={box.label}
                             subtitle={
                                 <>
-                                    <span className="num">{formatQty(amount)}</span> {box.unit}
+                                    <span className="num">{formatIn(amount, display)}</span> {display.label}
                                 </>
                             }
                             trailing={
@@ -217,7 +225,7 @@ function GoalHoldings({ goal, saved }: { goal: Goal; saved: number }) {
                             key={selected.id}
                             value={amount}
                             onChange={setAmount}
-                            unit={selected.unit}
+                            unit={selectedUnit.label}
                             placeholder="مقدار"
                             label="مقدار از صندوق"
                             autoFocus

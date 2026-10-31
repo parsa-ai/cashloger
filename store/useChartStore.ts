@@ -15,7 +15,7 @@ import {
   sessionState,
 } from "@/lib/sync";
 import { roundQty } from "@/lib/boxes";
-import { Box, Category, Goal, LogEntry, LogKind, YearlyLog } from "@/lib/types";
+import { Box, BoxEntry, Category, Goal, LogEntry, LogKind, YearlyLog } from "@/lib/types";
 import { getPersianYearMonth } from "@/lib/utils";
 import { toast } from "@/store/useToastStore";
 import { create } from "zustand";
@@ -27,6 +27,7 @@ interface LogStore {
   categories: Category[];
   goals: Goal[];
   boxes: Box[];
+  boxEntries: BoxEntry[];
   queue: Op[];
 
   isLoading: boolean;
@@ -56,8 +57,17 @@ interface LogStore {
   setGoalHolding: (goalId: string, boxId: string, amount: number) => void;
 
   // شناسهٔ صندوق جدید را برمی‌گرداند
-  addBox: (box: Omit<Box, "id" | "color"> & { color?: string }) => string;
-  updateBox: (id: string, changes: Partial<Omit<Box, "id">>) => void;
+  // با مقدار اولیه، یک خرید هم ثبت می‌شود
+  addBox: (
+    box: Omit<Box, "id" | "color"> & { color?: string },
+    initial?: { amount: number; price: number | null }
+  ) => string;
+  updateBox: (id: string, changes: Partial<Pick<Box, "label" | "unit" | "color">>) => void;
+  // خرید یا فروش؛ شناسه را برمی‌گرداند (برای «برگرداندن»)
+  addBoxEntry: (entry: Omit<BoxEntry, "id" | "occurred_at"> & { occurred_at?: string }) => string;
+  // برای «برگرداندن» حذف
+  restoreBoxEntry: (entry: BoxEntry) => void;
+  removeBoxEntry: (id: string) => void;
   // سهمش در اهداف هم برداشته می‌شود
   removeBox: (id: string) => void;
 }
@@ -97,6 +107,7 @@ const emptyState = {
   categories: [],
   goals: [],
   boxes: [],
+  boxEntries: [],
   queue: [],
   isLoading: false,
   isSyncing: false,
@@ -112,18 +123,19 @@ export const useLogStore = create<LogStore>()((set, get) => {
       categories: data.categories,
       goals: data.goals,
       boxes: data.boxes,
+      boxEntries: data.boxEntries,
       logs: groupByMonth(data.entries),
     });
 
   const persist = () => {
-    const { userId, entries, categories, goals, boxes, queue, lastSyncedAt } = get();
-    if (userId) saveSnapshot(userId, { entries, categories, goals, boxes, queue, lastSyncedAt });
+    const { userId, entries, categories, goals, boxes, boxEntries, queue, lastSyncedAt } = get();
+    if (userId) saveSnapshot(userId, { entries, categories, goals, boxes, boxEntries, queue, lastSyncedAt });
   };
 
   // تغییر محلی + صف برای ارسال به سرور
   const commit = (op: Op) => {
-    const { entries, categories, goals, boxes, queue } = get();
-    setData(applyOp({ entries, categories, goals, boxes }, op));
+    const { entries, categories, goals, boxes, boxEntries, queue } = get();
+    setData(applyOp({ entries, categories, goals, boxes, boxEntries }, op));
     set({ queue: enqueue(queue, op) });
     persist();
     void get().sync();
@@ -155,7 +167,7 @@ export const useLogStore = create<LogStore>()((set, get) => {
         lastSyncedAt: snapshot?.lastSyncedAt ?? null,
         isLoading: !snapshot,
       });
-      setData(snapshot ?? { entries: [], categories: [], goals: [], boxes: [] });
+      setData(snapshot ?? { entries: [], categories: [], goals: [], boxes: [], boxEntries: [] });
       void get().sync();
     },
 
@@ -207,8 +219,8 @@ export const useLogStore = create<LogStore>()((set, get) => {
         }
 
         const next = get().queue.reduce(applyOp, remote.data);
-        const { entries, categories, goals, boxes } = get();
-        if (!sameData(next, { entries, categories, goals, boxes })) setData(next);
+        const { entries, categories, goals, boxes, boxEntries } = get();
+        if (!sameData(next, { entries, categories, goals, boxes, boxEntries })) setData(next);
         set({ isOnline: true, lastSyncedAt: Date.now() });
         persist();
       } finally {
@@ -322,39 +334,53 @@ export const useLogStore = create<LogStore>()((set, get) => {
       commit({ opId: newOpId(), type: "goal.upsert", row: { ...current, holdings } });
     },
 
-    addBox: ({ color, ...box }) => {
+    addBox: ({ color, ...box }, initial) => {
       const id = crypto.randomUUID();
       commit({
         opId: newOpId(),
         type: "box.upsert",
         row: {
-          ...box,
           id,
           label: box.label.trim(),
-          unit: box.unit.trim(),
-          amount: roundQty(Math.max(0, box.amount)),
-          price: box.price || null,
+          unit: box.unit,
           color: color ?? suggestColor(get().boxes.map((b) => b.color)),
         },
       });
+      if (initial && initial.amount > 0) {
+        get().addBoxEntry({ box_id: id, kind: "buy", amount: initial.amount, price: initial.price });
+      }
       return id;
     },
 
     updateBox: (id, changes) => {
       const current = get().boxes.find((b) => b.id === id);
       if (!current) return;
-      const next = { ...current, ...changes };
+      const label = changes.label?.trim() || current.label;
+      commit({ opId: newOpId(), type: "box.upsert", row: { ...current, ...changes, label } });
+    },
+
+    addBoxEntry: (entry) => {
+      const id = crypto.randomUUID();
       commit({
         opId: newOpId(),
-        type: "box.upsert",
+        type: "boxtx.upsert",
         row: {
-          ...next,
-          label: next.label.trim() || current.label,
-          unit: next.unit.trim() || current.unit,
-          amount: roundQty(Math.max(0, next.amount)),
-          price: next.price || null,
+          ...entry,
+          id,
+          amount: roundQty(entry.amount),
+          price: entry.price || null,
+          occurred_at: entry.occurred_at ?? new Date().toISOString(),
         },
       });
+      return id;
+    },
+
+    restoreBoxEntry: (entry) => {
+      commit({ opId: newOpId(), type: "boxtx.upsert", row: entry });
+    },
+
+    removeBoxEntry: (id) => {
+      commit({ opId: newOpId(), type: "boxtx.delete", id });
     },
 
     removeBox: (id) => {
