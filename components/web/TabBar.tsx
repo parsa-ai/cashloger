@@ -2,10 +2,9 @@
 
 import { useRef, useState } from "react"
 import { usePathname } from "next/navigation"
-import { ChartPie, Plus, ReceiptText } from "lucide-react"
+import { ChartPie, Plus, ReceiptText, Wallet } from "lucide-react"
 
 import { NavLink } from "@/components/web/NavLink"
-import { SafeIcon } from "@/components/web/Safe"
 import { navigate, TABS, tabIndex } from "@/lib/nav"
 import { cn, haptic } from "@/lib/utils"
 import { useUiStore } from "@/store/useUiStore"
@@ -13,7 +12,7 @@ import { useUiStore } from "@/store/useUiStore"
 const ITEMS = [
     { label: "خلاصه", icon: ChartPie },
     { label: "تراکنش‌ها", icon: ReceiptText },
-    { label: "صندوق‌ها", icon: SafeIcon },
+    { label: "صندوق‌ها", icon: Wallet },
 ]
 
 // نوار تب شناور شیشه‌ای؛ نشانگر را می‌شود با انگشت روی تب دیگر کشید

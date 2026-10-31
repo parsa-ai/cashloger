@@ -52,24 +52,3 @@ export function SafeDoor({ color, className, children }: { color: string; classN
         </div>
     )
 }
-
-// آیکون خطی گاوصندوق هم‌سبک lucide (۲۴×۲۴، خط هم‌وزن) برای نوار تب؛ Vault خود lucide پرتر از بقیهٔ آیکون‌ها دیده می‌شد
-export function SafeIcon({ className, strokeWidth = 2 }: { className?: string; strokeWidth?: number }) {
-    return (
-        <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={strokeWidth}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-            className={className}
-        >
-            <rect x="3.5" y="3" width="17" height="15.5" rx="2" />
-            <path d="M7.5 18.5V21M16.5 18.5V21" />
-            <circle cx="12" cy="10.75" r="3.5" />
-            <path d="M12 10.75V7.25" />
-        </svg>
-    )
-}
