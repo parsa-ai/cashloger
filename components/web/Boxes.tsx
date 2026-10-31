@@ -1,7 +1,7 @@
 "use client"
 
 import { SubmitEvent, useEffect, useMemo, useState } from "react"
-import { Check, Minus, Pencil, Plus, Trash2, Vault } from "lucide-react"
+import { Check, Minus, Pencil, Plus, Trash2 } from "lucide-react"
 import { happy } from "blobatar/expression"
 
 import { Button } from "@/components/ui/button"
@@ -11,10 +11,11 @@ import { Chips } from "@/components/web/Chips"
 import { SafeDial, SafeDoor } from "@/components/web/Safe"
 import { ColorPicker } from "@/components/web/ColorPicker"
 import { EmptyState } from "@/components/web/EmptyState"
-import { Group, IconTile, Row } from "@/components/web/Group"
+import { Group, Row } from "@/components/web/Group"
 import { MoneyInput } from "@/components/web/MoneyInput"
 import { QuantityInput } from "@/components/web/QuantityInput"
 import { SegmentedControl } from "@/components/web/SegmentedControl"
+import { useViewActive } from "@/components/web/ViewActive"
 import {
     allocatedByBox,
     BOX_PRESETS,
@@ -433,7 +434,11 @@ function BoxSheet() {
     const setOpen = useUiStore((s) => s.setBoxOpen)
     const setEditing = useUiStore((s) => s.setBoxEditing)
 
-    // با ترک صفحه بسته شود تا برگشتن به آن دوباره بازش نکند
+    // صندوق‌ها تب است و پنهان زنده می‌ماند؛ با رفتن به تب دیگر شیت بسته شود تا برگشتن دوباره بازش نکند
+    const active = useViewActive()
+    useEffect(() => {
+        if (!active) setOpen(false)
+    }, [active, setOpen])
     useEffect(() => () => setOpen(false), [setOpen])
 
     // نسخهٔ آخر صندوق باز شده تا اگر حذف شد، شیت هنگام بسته شدن همان را نشان دهد
@@ -549,26 +554,5 @@ export function BoxesView() {
 
             <BoxSheet />
         </div>
-    )
-}
-
-// ردیف کوچک صندوق‌ها در صفحهٔ اصلی که صفحهٔ صندوق‌ها را باز می‌کند
-export function BoxesLink() {
-    const unit = useMoneyUnit()
-    const boxes = useLogStore((s) => s.boxes)
-    const total = useBoxesTotal()
-
-    return (
-        <Row
-            href="/boxes"
-            leading={
-                <IconTile color="oklch(0.72 0.15 75)">
-                    <Vault />
-                </IconTile>
-            }
-            title="صندوق‌ها"
-            subtitle={boxes.length === 0 ? "طلا، دلار و دارایی‌های دیگر" : boxes.map((b) => b.label).join("، ")}
-            trailing={total > 0 && <span className="num text-[15px] text-muted-foreground">{formatMoney(total, unit)}</span>}
-        />
     )
 }

@@ -7,7 +7,6 @@ import { Dialog, DialogBody, DialogContent, DialogNav } from "@/components/ui/di
 import { AnimatedNumber } from "@/components/web/AnimatedNumber"
 import { buildChartItems, CategoryBreakdown, SpendingChart } from "@/components/web/Chart"
 import { CategoryAvatar } from "@/components/web/Avatars"
-import { BoxesLink } from "@/components/web/Boxes"
 import { GoalsLink } from "@/components/web/Goals"
 import { Group, Row } from "@/components/web/Group"
 import { NavLink } from "@/components/web/NavLink"
@@ -237,7 +236,6 @@ export function HomeView() {
             </div>
             {kind === "cost" && <Budgets entries={entries} categories={categories} />}
             <Group>
-                <BoxesLink />
                 <GoalsLink />
             </Group>
 

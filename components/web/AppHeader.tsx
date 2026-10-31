@@ -18,7 +18,6 @@ const PARENTS: Record<string, string> = {
     "/user": "/",
     "/categories": "/user",
     "/goals": "/",
-    "/boxes": "/",
 }
 
 const TITLES: Record<string, string> = {
@@ -161,6 +160,8 @@ export function AppHeader() {
     const pathname = usePathname()
     const isTab = (TABS as readonly string[]).includes(pathname)
     const title = TITLES[pathname]
+    // صندوق‌ها به ماه وابسته نیستند
+    const showMonth = isTab && pathname !== "/boxes"
 
     useEffect(() => {
         if (entryPath === null) entryPath = pathname
@@ -188,7 +189,7 @@ export function AppHeader() {
                         <h1 className="sr-only">کش لاگر</h1>
                     )}
 
-                    {isTab ? <MonthPicker /> : <span />}
+                    {showMonth ? <MonthPicker /> : <span />}
                 </div>
             </header>
         </>
