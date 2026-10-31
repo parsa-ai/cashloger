@@ -372,7 +372,6 @@ function GoalForm({ goal, onDone }: { goal?: Goal; onDone: () => void }) {
 
     const [label, setLabel] = useState(goal?.label ?? "")
     const [target, setTarget] = useState<number | null>(goal?.target ?? null)
-    const [saved, setSaved] = useState<number | null>(null)
     const [deadline, setDeadline] = useState<string | null>(goal?.deadline ?? null)
     const [color, setColor] = useState(() => goal?.color ?? suggestColor(goals.map((g) => g.color)))
     const [calendarOpen, setCalendarOpen] = useState(false)
@@ -385,7 +384,7 @@ function GoalForm({ goal, onDone }: { goal?: Goal; onDone: () => void }) {
         e.preventDefault()
         if (!valid) return
         if (goal) updateGoal(goal.id, { label: trimmed, target, deadline, color })
-        else addGoal({ label: trimmed, target, saved: saved ?? 0, deadline, color })
+        else addGoal({ label: trimmed, target, saved: 0, deadline, color })
         haptic([10, 40, 10])
         toast(goal ? "هدف ویرایش شد" : "هدف اضافه شد", "success")
         onDone()
@@ -432,15 +431,6 @@ function GoalForm({ goal, onDone }: { goal?: Goal; onDone: () => void }) {
                     <Group title="مبلغ هدف" footer={target ? formatAmountWords(target) : undefined}>
                         <MoneyInput value={target} onChange={setTarget} placeholder="۰" label="مبلغ هدف" />
                     </Group>
-
-                    {!goal && (
-                        <Group
-                            title="تا الان کنار گذاشته‌ام"
-                            footer="اختیاری؛ پولی که از قبل جدا کرده‌ای و از موجودی کم نمی‌شود. طلا و دلار را بعداً از خود هدف اضافه کن."
-                        >
-                            <MoneyInput value={saved} onChange={setSaved} placeholder="۰" label="پس‌انداز فعلی" />
-                        </Group>
-                    )}
 
                     <Group footer={deadline ? undefined : "با موعد، می‌بینی ماهی چقدر باید کنار بگذاری."}>
                         <Row
