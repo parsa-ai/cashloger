@@ -72,3 +72,13 @@ Persian year/month (`getPersianYearMonth` in `lib/utils.ts`); `store/selectors.t
   `shadow-float`/`glass`; no bounce, staggered lists, or width/height animation; respect reduced motion.
 - `components/ui` = shadcn primitives; `components/web` = app components. Path alias `@/*` → repo root.
 - Category colors: new ones come from `SWATCHES` in `lib/palette.ts`; `normalizeColor` handles legacy values.
+
+## Versioning
+
+The app version is `version` in `package.json` (semver, currently pre-1.0). Bump it in the same commit as
+every change:
+- **patch** (`0.9.0` → `0.9.1`) — bug fixes, UI tweaks, copy, refactors, docs.
+- **minor** (`0.9.1` → `0.10.0`) — a new user-facing feature or page, or a new migration.
+- **major** — only when the user decides to cut `1.0.0` or a breaking change (e.g. local snapshot format).
+Several changes in one commit get a single bump (the highest one). After committing a bump, tag it:
+`git tag v<version>`. This is separate from `VERSION` in `public/sw.js`, which only tracks cache busting.
