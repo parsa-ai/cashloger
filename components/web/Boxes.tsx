@@ -16,7 +16,6 @@ import { QuantityInput } from "@/components/web/QuantityInput"
 import { SegmentedControl } from "@/components/web/SegmentedControl"
 import {
     allocatedByBox,
-    BASE_UNITS,
     BOX_PRESETS,
     BoxStats,
     familyUnits,
@@ -300,17 +299,13 @@ function BoxForm({ box, onDone }: { box?: Box; onDone: () => void }) {
     const [preset, setPreset] = useState<Preset>(unused?.id ?? "custom")
     const [label, setLabel] = useState(box?.label ?? unused?.label ?? "")
     const [unitId, setUnitId] = useState<string>(box?.unit ?? unused?.unit ?? "piece")
-    const [amount, setAmount] = useState<number | null>(null)
-    const [price, setPrice] = useState<number | null>(null)
     const [color, setColor] = useState(() => box?.color ?? suggestColor(boxes.map((b) => b.color)))
     const [confirmDelete, setConfirmDelete] = useState(false)
 
-    const unit = getUnit(unitId)
-    // صندوق دلخواهِ جدید هر واحدی می‌تواند بگیرد؛ بقیه فقط بین واحدهای همان نوع (گرم/مثقال/سوت) جابه‌جا می‌شوند
-    const unitOptions = !box && preset === "custom" ? BASE_UNITS : familyUnits(unit)
+    // در ویرایش فقط بین واحدهای همان نوع (گرم/مثقال/سوت) جابه‌جا می‌شود
+    const unitOptions = familyUnits(getUnit(unitId))
     const trimmed = label.trim()
-    // خرید اولیه بدون قیمت ثبت نمی‌شود
-    const valid = !!trimmed && (!amount || !!price)
+    const valid = !!trimmed
     const used = box ? (allocatedByBox(goals).get(box.id) ?? 0) : 0
 
     const choosePreset = (id: Preset) => {
@@ -324,11 +319,7 @@ function BoxForm({ box, onDone }: { box?: Box; onDone: () => void }) {
         e.preventDefault()
         if (!valid) return
         if (box) updateBox(box.id, { label: trimmed, unit: unitId, color })
-        else
-            addBox(
-                { label: trimmed, unit: unitId, color },
-                amount ? { amount: roundQty(amount * unit.factor), price: price ? price / unit.factor : null } : undefined
-            )
+        else addBox({ label: trimmed, unit: unitId, color })
         haptic([10, 40, 10])
         toast(box ? "صندوق ویرایش شد" : "صندوق اضافه شد", "success")
         onDone()
@@ -386,39 +377,13 @@ function BoxForm({ box, onDone }: { box?: Box; onDone: () => void }) {
                         </div>
                     </Group>
 
-                    {unitOptions.length > 1 && (
+                    {box && unitOptions.length > 1 && (
                         <Group title="واحد" footer={box ? "فقط شکل نمایش عوض می‌شود؛ مقدارها خودشان تبدیل می‌شوند." : undefined}>
                             <Chips
                                 value={unitOptions.some((u) => u.id === unitId) ? unitId : ""}
                                 onChange={setUnitId}
                                 options={unitOptions.map((u) => ({ value: u.id, label: u.label }))}
                             />
-                        </Group>
-                    )}
-
-                    {!box && (
-                        <Group
-                            title="الان چقدر داری؟"
-                            footer={
-                                amount && !price
-                                    ? `قیمتی که هر ${unit.label} را خریدی هم بنویس.`
-                                    : amount && price
-                                      ? `جمع ${formatAmountWords(Math.round(amount * price))}`
-                                      : "اختیاری؛ به‌عنوان اولین خرید ثبت می‌شود."
-                            }
-                        >
-                            <QuantityInput
-                                value={amount}
-                                onChange={setAmount}
-                                unit={unit.label}
-                                placeholder="۰"
-                                label="مقدار فعلی"
-                                className="border-b border-separator"
-                            />
-                            <div className="flex items-center ps-4">
-                                <span className="shrink-0 text-[15px] text-muted-foreground">هر {unit.label}</span>
-                                <MoneyInput value={price} onChange={setPrice} placeholder="قیمت خرید" label="قیمت هر واحد" className="flex-1" />
-                            </div>
                         </Group>
                     )}
 
