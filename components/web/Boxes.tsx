@@ -123,7 +123,7 @@ function BoxHistory({ box }: { box: Box }) {
     )
 }
 
-// خرید یا فروش: یک انتخاب، یک فرم، یک دکمه. قیمت فقط برای خرید لازم است (بهای صندوق از خریدها می‌آید)
+// خرید یا فروش: یک انتخاب، یک فرم، یک دکمه. مبلغ خرید هزینهٔ ماه و مبلغ فروش درآمد ماه حساب می‌شود
 function BoxTrade({ box, stats }: { box: Box; stats: BoxStats }) {
     const goals = useLogStore((s) => s.goals)
     const addBoxEntry = useLogStore((s) => s.addBoxEntry)
@@ -140,7 +140,7 @@ function BoxTrade({ box, stats }: { box: Box; stats: BoxStats }) {
     const reserved = roundQty(stats.amount - free)
     const base = amount ? roundQty(amount * tradeUnit.factor) : 0
     const over = kind === "sell" && base > free
-    const canSubmit = base > 0 && (kind === "buy" ? !!price : !over)
+    const canSubmit = base > 0 && !!price && !over
 
     const submit = () => {
         if (!canSubmit) return
@@ -148,28 +148,31 @@ function BoxTrade({ box, stats }: { box: Box; stats: BoxStats }) {
             box_id: box.id,
             kind,
             amount: base,
-            price: kind === "buy" && price ? price / tradeUnit.factor : null,
+            price: price ? price / tradeUnit.factor : null,
         })
         setAmount(null)
         setPrice(null)
         haptic([10, 40, 10])
-        toast(kind === "buy" ? "خرید ثبت شد" : "فروش ثبت شد", "success", {
+        toast(kind === "buy" ? "خرید ثبت شد و از موجودی کم شد" : "فروش ثبت شد و به درآمد رفت", "success", {
             label: "برگرداندن",
             onClick: () => removeBoxEntry(id),
         })
     }
 
     const inUnit = (v: number) => `${formatIn(v, tradeUnit)} ${tradeUnit.label}`
+    const total = amount && price ? Math.round(amount * price) : 0
     const footer =
-        kind === "buy"
-            ? amount && price
-                ? `جمع ${formatAmountWords(Math.round(amount * price))}`
-                : `قیمت امروزِ هر ${tradeUnit.label} را بنویس تا بهای صندوق درست حساب شود.`
-            : free === 0
-              ? reserved > 0
-                  ? "همهٔ این صندوق برای اهداف کنار گذاشته شده؛ اول از هدف برش دار."
-                  : "صندوق خالی است."
-              : `قابل فروش ${inUnit(free)}${reserved > 0 ? ` · ${inUnit(reserved)} برای اهداف کنار گذاشته شده` : ""}`
+        kind === "sell" && free === 0
+            ? reserved > 0
+                ? "همهٔ این صندوق برای اهداف کنار گذاشته شده؛ اول از هدف برش دار."
+                : "صندوق خالی است."
+            : kind === "sell" && over
+              ? `قابل فروش ${inUnit(free)}${reserved > 0 ? ` · ${inUnit(reserved)} برای اهداف کنار گذاشته شده` : ""}`
+              : total
+                ? `${formatAmountWords(total)} ${kind === "buy" ? "به هزینه‌های این ماه" : "به درآمد این ماه"} اضافه می‌شود.`
+                : kind === "buy"
+                  ? `قیمت امروزِ هر ${tradeUnit.label} را بنویس؛ مبلغ خرید در هزینه‌های ماه حساب می‌شود.`
+                  : `قابل فروش ${inUnit(free)}؛ مبلغ فروش در درآمد ماه حساب می‌شود.`
 
     return (
         <div className="space-y-3">
@@ -190,14 +193,18 @@ function BoxTrade({ box, stats }: { box: Box; stats: BoxStats }) {
                     onUnitChange={setUnitId}
                     placeholder="مقدار"
                     label="مقدار"
-                    className={cn(kind === "buy" && "border-b border-separator")}
+                    className="border-b border-separator"
                 />
-                {kind === "buy" && (
-                    <div className="flex items-center ps-4">
-                        <span className="shrink-0 text-[15px] text-muted-foreground">هر {tradeUnit.label}</span>
-                        <MoneyInput value={price} onChange={setPrice} placeholder="قیمت امروز" label="قیمت هر واحد" className="flex-1" />
-                    </div>
-                )}
+                <div className="flex items-center ps-4">
+                    <span className="shrink-0 text-[15px] text-muted-foreground">هر {tradeUnit.label}</span>
+                    <MoneyInput
+                        value={price}
+                        onChange={setPrice}
+                        placeholder={kind === "buy" ? "قیمت خرید امروز" : "قیمت فروش امروز"}
+                        label="قیمت هر واحد"
+                        className="flex-1"
+                    />
+                </div>
             </Group>
             <Button type="button" className="w-full" disabled={!canSubmit} onClick={submit}>
                 {kind === "buy" ? <Plus /> : <Minus />}

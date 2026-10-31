@@ -54,6 +54,25 @@ export function useGoalTotals() {
     }, [goals, stats, balances])
 }
 
+// مبلغ خرید و فروش صندوق‌ها در ماه شمسیِ تاریخ داده‌شده؛ خرید هزینه و فروش درآمد ماه است
+export function useMonthBoxTrades(date: Date) {
+    const entries = useLogStore((s) => s.boxEntries)
+    const { year, month } = getPersianYearMonth(date)
+    return useMemo(() => {
+        let bought = 0
+        let sold = 0
+        for (const e of entries) {
+            if (!e.price) continue
+            const p = getPersianYearMonth(new Date(e.occurred_at))
+            if (p.year !== year || p.month !== month) continue
+            const value = Math.round(e.amount * e.price)
+            if (e.kind === "buy") bought += value
+            else sold += value
+        }
+        return { bought, sold }
+    }, [entries, year, month])
+}
+
 // مقدار و بهای خرید هر صندوق از روی خرید و فروش‌هایش
 export function useBoxStats() {
     const boxes = useLogStore((s) => s.boxes)

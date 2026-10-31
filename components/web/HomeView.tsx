@@ -15,7 +15,7 @@ import { SegmentedControl } from "@/components/web/SegmentedControl"
 import { formatMoney } from "@/lib/money"
 import { Category, LogEntry, LogKind } from "@/lib/types"
 import { cn, haptic } from "@/lib/utils"
-import { useCategoriesByUsage, useMonthEntries } from "@/store/selectors"
+import { useCategoriesByUsage, useMonthBoxTrades, useMonthEntries } from "@/store/selectors"
 import { useLogStore } from "@/store/useChartStore"
 import { useUiStore } from "@/store/useUiStore"
 import useDateStore from "@/store/useYearStore"
@@ -188,10 +188,12 @@ export function HomeView() {
     const categories = useLogStore((s) => s.categories)
     const date = useDateStore((s) => s.date) || new Date()
     const entries = useMonthEntries(date)
+    const trades = useMonthBoxTrades(date)
 
+    // خرید صندوق (طلا، دلار، …) هزینه و فروشش درآمد همان ماه است
     const { income, costs, saved } = useMemo(() => {
-        let income = 0
-        let costs = 0
+        let income = trades.sold
+        let costs = trades.bought
         let saved = 0
         for (const entry of entries) {
             if (entry.goal) saved += entry.mode === "decrease" ? entry.visitors : -entry.visitors
@@ -199,7 +201,7 @@ export function HomeView() {
             else costs += entry.visitors
         }
         return { income, costs, saved }
-    }, [entries])
+    }, [entries, trades])
 
     const items = useMemo(
         () => buildChartItems(entries, categories.filter((c) => c.kind === kind), kind === "cost"),
