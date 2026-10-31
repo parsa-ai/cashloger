@@ -14,7 +14,8 @@ import {
   saveSnapshot,
   sessionState,
 } from "@/lib/sync";
-import { Category, Goal, LogEntry, LogKind, YearlyLog } from "@/lib/types";
+import { roundQty } from "@/lib/boxes";
+import { Box, Category, Goal, LogEntry, LogKind, YearlyLog } from "@/lib/types";
 import { getPersianYearMonth } from "@/lib/utils";
 import { toast } from "@/store/useToastStore";
 import { create } from "zustand";
@@ -25,6 +26,7 @@ interface LogStore {
   logs: YearlyLog[];
   categories: Category[];
   goals: Goal[];
+  boxes: Box[];
   queue: Op[];
 
   isLoading: boolean;
@@ -47,9 +49,17 @@ interface LogStore {
   updateCategory: (id: string, changes: Partial<Pick<Category, "label" | "color" | "budget">>) => void;
   removeCategory: (id: string) => void;
 
-  addGoal: (goal: Omit<Goal, "id" | "color"> & { color?: string }) => void;
+  addGoal: (goal: Omit<Goal, "id" | "color" | "holdings"> & { color?: string }) => void;
   updateGoal: (id: string, changes: Partial<Omit<Goal, "id">>) => void;
   removeGoal: (id: string) => void;
+  // مقدار این صندوق در هدف را تنظیم می‌کند؛ صفر یعنی برداشتن آن از هدف
+  setGoalHolding: (goalId: string, boxId: string, amount: number) => void;
+
+  // شناسهٔ صندوق جدید را برمی‌گرداند
+  addBox: (box: Omit<Box, "id" | "color"> & { color?: string }) => string;
+  updateBox: (id: string, changes: Partial<Omit<Box, "id">>) => void;
+  // سهمش در اهداف هم برداشته می‌شود
+  removeBox: (id: string) => void;
 }
 
 // گروه‌بندی تراکنش‌ها بر اساس سال و ماه شمسی
@@ -86,6 +96,7 @@ const emptyState = {
   logs: [],
   categories: [],
   goals: [],
+  boxes: [],
   queue: [],
   isLoading: false,
   isSyncing: false,
@@ -96,17 +107,23 @@ export const useLogStore = create<LogStore>()((set, get) => {
   const supabase = createClient();
 
   const setData = (data: LocalData) =>
-    set({ entries: data.entries, categories: data.categories, goals: data.goals, logs: groupByMonth(data.entries) });
+    set({
+      entries: data.entries,
+      categories: data.categories,
+      goals: data.goals,
+      boxes: data.boxes,
+      logs: groupByMonth(data.entries),
+    });
 
   const persist = () => {
-    const { userId, entries, categories, goals, queue, lastSyncedAt } = get();
-    if (userId) saveSnapshot(userId, { entries, categories, goals, queue, lastSyncedAt });
+    const { userId, entries, categories, goals, boxes, queue, lastSyncedAt } = get();
+    if (userId) saveSnapshot(userId, { entries, categories, goals, boxes, queue, lastSyncedAt });
   };
 
   // تغییر محلی + صف برای ارسال به سرور
   const commit = (op: Op) => {
-    const { entries, categories, goals, queue } = get();
-    setData(applyOp({ entries, categories, goals }, op));
+    const { entries, categories, goals, boxes, queue } = get();
+    setData(applyOp({ entries, categories, goals, boxes }, op));
     set({ queue: enqueue(queue, op) });
     persist();
     void get().sync();
@@ -138,7 +155,7 @@ export const useLogStore = create<LogStore>()((set, get) => {
         lastSyncedAt: snapshot?.lastSyncedAt ?? null,
         isLoading: !snapshot,
       });
-      setData(snapshot ?? { entries: [], categories: [], goals: [] });
+      setData(snapshot ?? { entries: [], categories: [], goals: [], boxes: [] });
       void get().sync();
     },
 
@@ -190,8 +207,8 @@ export const useLogStore = create<LogStore>()((set, get) => {
         }
 
         const next = get().queue.reduce(applyOp, remote.data);
-        const { entries, categories, goals } = get();
-        if (!sameData(next, { entries, categories, goals })) setData(next);
+        const { entries, categories, goals, boxes } = get();
+        if (!sameData(next, { entries, categories, goals, boxes })) setData(next);
         set({ isOnline: true, lastSyncedAt: Date.now() });
         persist();
       } finally {
@@ -272,6 +289,7 @@ export const useLogStore = create<LogStore>()((set, get) => {
           ...goal,
           id: crypto.randomUUID(),
           label,
+          holdings: [],
           saved: Math.max(0, goal.saved),
           color: color ?? suggestColor(get().goals.map((g) => g.color)),
         },
@@ -288,6 +306,63 @@ export const useLogStore = create<LogStore>()((set, get) => {
 
     removeGoal: (id) => {
       commit({ opId: newOpId(), type: "goal.delete", id });
+    },
+
+    setGoalHolding: (goalId, boxId, amount) => {
+      const current = get().goals.find((g) => g.id === goalId);
+      if (!current) return;
+      const value = roundQty(Math.max(0, amount));
+      const exists = current.holdings.some((h) => h.box_id === boxId);
+      const holdings =
+        value <= 0
+          ? current.holdings.filter((h) => h.box_id !== boxId)
+          : exists
+            ? current.holdings.map((h) => (h.box_id === boxId ? { ...h, amount: value } : h))
+            : [...current.holdings, { box_id: boxId, amount: value }];
+      commit({ opId: newOpId(), type: "goal.upsert", row: { ...current, holdings } });
+    },
+
+    addBox: ({ color, ...box }) => {
+      const id = crypto.randomUUID();
+      commit({
+        opId: newOpId(),
+        type: "box.upsert",
+        row: {
+          ...box,
+          id,
+          label: box.label.trim(),
+          unit: box.unit.trim(),
+          amount: roundQty(Math.max(0, box.amount)),
+          price: box.price || null,
+          color: color ?? suggestColor(get().boxes.map((b) => b.color)),
+        },
+      });
+      return id;
+    },
+
+    updateBox: (id, changes) => {
+      const current = get().boxes.find((b) => b.id === id);
+      if (!current) return;
+      const next = { ...current, ...changes };
+      commit({
+        opId: newOpId(),
+        type: "box.upsert",
+        row: {
+          ...next,
+          label: next.label.trim() || current.label,
+          unit: next.unit.trim() || current.unit,
+          amount: roundQty(Math.max(0, next.amount)),
+          price: next.price || null,
+        },
+      });
+    },
+
+    removeBox: (id) => {
+      // اول سهمش از اهداف برداشته شود تا هدفی به صندوق حذف‌شده اشاره نکند
+      for (const goal of get().goals) {
+        if (goal.holdings.some((h) => h.box_id === id)) get().setGoalHolding(goal.id, id, 0);
+      }
+      commit({ opId: newOpId(), type: "box.delete", id });
     },
   };
 });

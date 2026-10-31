@@ -59,18 +59,22 @@ export function formatInput(raw: string) {
     return `${grouped}٫${fracFa}`
 }
 
-// ارقام فارسی/عربی و ممیز را به لاتین تبدیل می‌کند و فقط عدد معتبر در این واحد نگه می‌دارد
-export function cleanInput(text: string, unit: MoneyUnit, maxDigits = 12) {
+// ارقام فارسی/عربی و ممیز را به لاتین تبدیل می‌کند و فقط عدد معتبر با حداکثر decimals رقم اعشار نگه می‌دارد
+export function cleanNumber(text: string, decimals: number, maxDigits = 12) {
     const latin = text
         .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
         .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
         .replace(/[٫,،/]/g, (c) => (c === "٫" || c === "/" ? "." : ""))
-    const decimals = unitDecimals(unit)
     const [intRaw, ...rest] = latin.split(".")
     const int = intRaw.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, maxDigits)
     if (!decimals || rest.length === 0) return int.replace(/^0+/, "")
     const frac = rest.join("").replace(/\D/g, "").slice(0, decimals)
     return `${int || "0"}.${frac}`
+}
+
+// همان cleanNumber با دقت واحد پول انتخابی
+export function cleanInput(text: string, unit: MoneyUnit, maxDigits = 12) {
+    return cleanNumber(text, unitDecimals(unit), maxDigits)
 }
 
 // مبلغ به زبان خودمانی و به تومان: ۱۲۵۰۰۰۰ ← «۱ میلیون و ۲۵۰ هزار تومان»

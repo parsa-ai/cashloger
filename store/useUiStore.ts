@@ -26,6 +26,15 @@ interface UiStore {
     openGoal: (id?: string) => void
     setGoalOpen: (open: boolean) => void
     setGoalEditing: (editing: boolean) => void
+
+    // شیت صندوق (طلا، دلار، …)؛ بدون شناسه یعنی صندوق جدید
+    boxOpen: boolean
+    boxId: string | null
+    boxEditing: boolean
+    boxKey: number
+    openBox: (id?: string) => void
+    setBoxOpen: (open: boolean) => void
+    setBoxEditing: (editing: boolean) => void
 }
 
 export const useUiStore = create<UiStore>((set, get) => ({
@@ -55,4 +64,12 @@ export const useUiStore = create<UiStore>((set, get) => ({
     openGoal: (id) => set({ goalOpen: true, goalId: id ?? null, goalEditing: !id, goalKey: get().goalKey + 1 }),
     setGoalOpen: (goalOpen) => set({ goalOpen }),
     setGoalEditing: (goalEditing) => set({ goalEditing }),
+
+    boxOpen: false,
+    boxId: null,
+    boxEditing: false,
+    boxKey: 0,
+    openBox: (id) => set({ boxOpen: true, boxId: id ?? null, boxEditing: !id, boxKey: get().boxKey + 1 }),
+    setBoxOpen: (boxOpen) => set({ boxOpen }),
+    setBoxEditing: (boxEditing) => set({ boxEditing }),
 }))

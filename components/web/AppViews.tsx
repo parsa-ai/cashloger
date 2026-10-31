@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
 
+import { BoxesView } from "@/components/web/Boxes"
 import { CategoryManager } from "@/components/web/CategoryManager"
 import { GoalsView } from "@/components/web/Goals"
 import { HomeView } from "@/components/web/HomeView"
@@ -17,6 +18,7 @@ const VIEWS: Record<string, React.ComponentType> = {
     "/user": UserView,
     "/categories": CategoryManager,
     "/goals": GoalsView,
+    "/boxes": BoxesView,
 }
 
 const ANIMATIONS = ["animate-page-in", "animate-slide-next", "animate-slide-prev"]

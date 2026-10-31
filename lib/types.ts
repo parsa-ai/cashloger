@@ -39,6 +39,26 @@ export interface Goal {
     color: string;
     // تاریخ میلادی به شکل YYYY-MM-DD؛ null یعنی بدون موعد
     deadline: string | null;
+    // سهم صندوق‌ها (طلا، دلار، …) در این هدف، به واحد خود صندوق
+    holdings: GoalHolding[];
+}
+
+export interface GoalHolding {
+    box_id: string;
+    amount: number;
+}
+
+// دارایی به واحدی غیر از تومان (گرم طلا، دلار، بیت‌کوین، …)
+export interface Box {
+    id: string;
+    label: string;
+    // واحد مقدار، مثل «گرم» یا «دلار»
+    unit: string;
+    // مقدار فعلی به همان واحد
+    amount: number;
+    // قیمت هر واحد به تومان؛ null یعنی قیمت ندارد و ارزشش حساب نمی‌شود
+    price: number | null;
+    color: string;
 }
 
 export interface ChartItem {
