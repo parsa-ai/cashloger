@@ -1,17 +1,19 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { Search, X } from "lucide-react"
+import { CalendarDays, Search, Tags, X } from "lucide-react"
 import { sad, surprised } from "blobatar/expression"
 
 import { ExportButton } from "@/components/web/ExportSheet"
+import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/web/EmptyState"
 import { Group } from "@/components/web/Group"
 import { SegmentedControl } from "@/components/web/SegmentedControl"
 import { TransactionRow } from "@/components/web/TransactionRow"
 import { formatMoney } from "@/lib/money"
 import { LogEntry } from "@/lib/types"
-import { formatDayTitle } from "@/lib/utils"
+import { formatDayTitle, haptic, UNCATEGORIZED_LABEL } from "@/lib/utils"
+import { UNCATEGORIZED_COLOR } from "@/lib/palette"
 import { useBoxByEntry, useMonthEntries } from "@/store/selectors"
 import { useLogStore } from "@/store/useChartStore"
 import { useUiStore } from "@/store/useUiStore"
@@ -19,11 +21,22 @@ import useDateStore from "@/store/useYearStore"
 import { useMoneyUnit } from "@/store/useMoneyUnitStore"
 
 type Filter = "all" | "cost" | "income"
+type GroupBy = "day" | "category"
+
+interface EntryGroup {
+    key: string
+    title: React.ReactNode
+    entries: LogEntry[]
+    total: number
+}
+
+const signed = (e: LogEntry) => (e.mode === "increase" ? e.visitors : -e.visitors)
 
 export function TransactionList() {
     const unit = useMoneyUnit()
     const [filter, setFilter] = useState<Filter>("all")
     const [query, setQuery] = useState("")
+    const [groupBy, setGroupBy] = useState<GroupBy>("day")
     const setAddKind = useUiStore((s) => s.setAddKind)
 
     const isLoading = useLogStore((s) => s.isLoading)
@@ -47,13 +60,39 @@ export function TransactionList() {
                 String(e.visitors).includes(q)
             )
         })
-        const groups = new Map<string, LogEntry[]>()
-        for (const entry of [...filtered].sort((a, b) => b.date.getTime() - a.date.getTime())) {
-            const key = entry.date.toDateString()
-            groups.set(key, [...(groups.get(key) ?? []), entry])
+        const sorted = [...filtered].sort((a, b) => b.date.getTime() - a.date.getTime())
+        const groups = new Map<string, EntryGroup>()
+        for (const entry of sorted) {
+            let key: string
+            let title: () => React.ReactNode
+            if (groupBy === "day") {
+                key = entry.date.toDateString()
+                title = () => formatDayTitle(entry.date)
+            } else {
+                // هدف‌ها و صندوق‌ها هم هر کدام یک گروه‌اند؛ تراکنش‌های بی‌دسته با هم
+                const goal = entry.goal ? goals.find((g) => g.id === entry.goal) : undefined
+                const box = entry.boxEntry ? boxByEntry.get(entry.boxEntry) : undefined
+                const category = categories.find((c) => c.id === entry.key)
+                key = entry.goal ? `goal:${entry.goal}` : entry.boxEntry ? `box:${box?.id}` : `cat:${entry.key}`
+                const label = goal?.label ?? box?.label ?? (entry.goal ? "هدف" : entry.boxEntry ? "صندوق" : category?.label ?? UNCATEGORIZED_LABEL)
+                const color = goal?.color ?? box?.color ?? category?.color ?? UNCATEGORIZED_COLOR
+                title = () => (
+                    <span className="flex items-center gap-1.5">
+                        <span className="size-2 rounded-full" style={{ backgroundColor: color }} />
+                        {label}
+                    </span>
+                )
+            }
+            const group = groups.get(key) ?? { key, title: title(), entries: [], total: 0 }
+            group.entries.push(entry)
+            group.total += signed(entry)
+            groups.set(key, group)
         }
-        return [...groups.values()]
-    }, [entries, filter, query, categories, goals, boxByEntry])
+        const list = [...groups.values()]
+        // در حالت دسته، پرگردش‌ترین دسته‌ها اول
+        if (groupBy === "category") list.sort((a, b) => Math.abs(b.total) - Math.abs(a.total))
+        return list
+    }, [entries, filter, query, categories, goals, boxByEntry, groupBy])
 
     return (
         <div className="space-y-4">
@@ -74,6 +113,18 @@ export function TransactionList() {
                         </button>
                     )}
                 </label>
+                <Button
+                    variant="tinted"
+                    size="icon"
+                    aria-label={groupBy === "day" ? "گروه‌بندی بر اساس دسته" : "گروه‌بندی بر اساس روز"}
+                    aria-pressed={groupBy === "category"}
+                    onClick={() => {
+                        haptic()
+                        setGroupBy(groupBy === "day" ? "category" : "day")
+                    }}
+                >
+                    {groupBy === "day" ? <Tags /> : <CalendarDays />}
+                </Button>
                 <ExportButton />
             </div>
             <div>
@@ -102,34 +153,29 @@ export function TransactionList() {
             )}
 
             <div className="space-y-6 pt-2">
-                {days.map((dayEntries) => {
-                    const dayTotal = dayEntries.reduce(
-                        (sum, e) => sum + (e.mode === "increase" ? e.visitors : -e.visitors),
-                        0
-                    )
-                    return (
-                        <Group
-                            key={dayEntries[0].date.toDateString()}
-                            title={formatDayTitle(dayEntries[0].date)}
-                            action={
-                                <span className="num text-[13px] text-muted-foreground">
-                                    {dayTotal > 0 ? "+" : dayTotal < 0 ? "−" : ""}
-                                    {formatMoney(Math.abs(dayTotal), unit)}
-                                </span>
-                            }
-                        >
-                            {dayEntries.map((entry) => (
-                                <TransactionRow
-                                    key={entry.id}
-                                    entry={entry}
-                                    category={categories.find((c) => c.id === entry.key)}
-                                    goal={entry.goal ? goals.find((g) => g.id === entry.goal) : undefined}
-                                    box={entry.boxEntry ? boxByEntry.get(entry.boxEntry) : undefined}
-                                />
-                            ))}
-                        </Group>
-                    )
-                })}
+                {days.map((group) => (
+                    <Group
+                        key={group.key}
+                        title={group.title}
+                        action={
+                            <span className="num text-[13px] text-muted-foreground">
+                                {group.total > 0 ? "+" : group.total < 0 ? "−" : ""}
+                                {formatMoney(Math.abs(group.total), unit)}
+                            </span>
+                        }
+                    >
+                        {group.entries.map((entry) => (
+                            <TransactionRow
+                                key={entry.id}
+                                entry={entry}
+                                category={categories.find((c) => c.id === entry.key)}
+                                goal={entry.goal ? goals.find((g) => g.id === entry.goal) : undefined}
+                                box={entry.boxEntry ? boxByEntry.get(entry.boxEntry) : undefined}
+                                showDate={groupBy === "category"}
+                            />
+                        ))}
+                    </Group>
+                ))}
             </div>
         </div>
     )
