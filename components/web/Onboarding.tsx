@@ -99,7 +99,13 @@ function OnboardingScreen({ onDone }: { onDone: () => void }) {
     const [selected, setSelected] = useState<Set<string>>(new Set())
 
     const count = selected.size
-    const ready = count >= MIN_ONBOARDING_CATEGORIES
+    // از هر نوع جدا حداقل MIN_ONBOARDING_CATEGORIES دسته لازم است
+    const countOf = (kind: LogKind) => [...selected].filter((k) => k.startsWith(`${kind}:`)).length
+    const missing = (kind: LogKind) => Math.max(0, MIN_ONBOARDING_CATEGORIES - countOf(kind))
+    const missingCost = missing("cost")
+    const missingIncome = missing("income")
+    const ready = missingCost === 0 && missingIncome === 0
+    const fa = (n: number) => n.toLocaleString("fa-IR")
 
     const toggle = (c: BaseCategory) => {
         haptic()
@@ -146,7 +152,7 @@ function OnboardingScreen({ onDone }: { onDone: () => void }) {
                         <UserBlob name={blobName} size={80} expression={happy} />
                         <h1 className="mt-4 text-[24px] font-bold">خوش اومدی!</h1>
                         <p className="mt-1.5 text-[15px] leading-6 text-muted-foreground">
-                            دسته‌هایی که به کارت میاد رو انتخاب کن؛ حداقل {MIN_ONBOARDING_CATEGORIES.toLocaleString("fa-IR")} تا.
+                            دسته‌هایی که به کارت میاد رو انتخاب کن؛ حداقل {fa(MIN_ONBOARDING_CATEGORIES)} هزینه و {fa(MIN_ONBOARDING_CATEGORIES)} درآمد.
                             <br />
                             بعداً هم می‌تونی عوضشون کنی.
                         </p>
@@ -154,8 +160,11 @@ function OnboardingScreen({ onDone }: { onDone: () => void }) {
 
                     {(["cost", "income"] as const).map((kind) => (
                         <section key={kind}>
-                            <h2 className="mb-2.5 px-1 text-[13px] font-medium text-muted-foreground">
+                            <h2 className="mb-2.5 flex justify-between px-1 text-[13px] font-medium text-muted-foreground">
                                 {kind === "cost" ? "هزینه‌ها" : "درآمدها"}
+                                <span className="num">
+                                    {fa(Math.min(countOf(kind), MIN_ONBOARDING_CATEGORIES))} از {fa(MIN_ONBOARDING_CATEGORIES)}
+                                </span>
                             </h2>
                             <div className="flex flex-wrap gap-2">
                                 {items
@@ -194,8 +203,13 @@ function OnboardingScreen({ onDone }: { onDone: () => void }) {
                 <div className="mx-auto max-w-md">
                     <Button size="lg" className="w-full" disabled={!ready} onClick={finish}>
                         {ready
-                            ? `شروع با ${count.toLocaleString("fa-IR")} دسته`
-                            : `${(MIN_ONBOARDING_CATEGORIES - count).toLocaleString("fa-IR")} دستهٔ دیگر انتخاب کن`}
+                            ? `شروع با ${fa(count)} دسته`
+                            : `${[
+                                  missingCost && `${fa(missingCost)} هزینه`,
+                                  missingIncome && `${fa(missingIncome)} درآمد`,
+                              ]
+                                  .filter(Boolean)
+                                  .join(" و ")} دیگر انتخاب کن`}
                     </Button>
                 </div>
             </div>
