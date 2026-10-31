@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { AtSign, Check, Loader2, Mail, X } from 'lucide-react'
 import { happy } from 'blobatar/expression'
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { PasswordField } from '@/components/ui/password-field'
 import { UserBlob } from '@/components/web/Avatars'
 import { Group } from '@/components/web/Group'
+import { IntroSlides } from '@/components/web/IntroSlides'
 import { cleanUsername, useUsernameAvailability } from '@/hooks/useUsernameAvailability'
 import { createClient } from '@/lib/supabase/client'
 import { cn, haptic } from '@/lib/utils'
@@ -18,6 +19,9 @@ type Message = { text: string; tone: 'error' | 'info' }
 
 // بلاب صفحهٔ ورود ثابت است؛ از روی چیزی که کاربر تایپ می‌کند ساخته نمی‌شود
 const MASCOT = 'کش لاگر'
+
+// بازدیدکنندهٔ تازه پیش از فرم، اسلایدهای معرفی را می‌بیند تا بداند برنامه به چه کارش می‌آید
+const INTRO_SEEN_KEY = 'cashlog:intro-seen'
 
 const inputClass = 'h-11 w-full bg-transparent text-[15px] outline-none placeholder:text-muted-foreground/70'
 
@@ -53,12 +57,38 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [canResend, setCanResend] = useState(false)
+  // null یعنی هنوز localStorage خوانده نشده (رندر سرور)؛ تا آن موقع فرم نشان داده نمی‌شود که پیش از اسلایدها چشمک نزند
+  const [showIntro, setShowIntro] = useState<boolean | null>(null)
   const [message, setMessage] = useState<Message | null>(() => {
     const error = searchParams.get('error')
     if (error === 'link') return { text: 'لینک ایمیل نامعتبر است یا منقضی شده.', tone: 'error' }
     if (error === 'oauth') return { text: 'ورود با گوگل انجام نشد. دوباره امتحان کن.', tone: 'error' }
     return null
   })
+
+  useEffect(() => {
+    let seen = true
+    try {
+      seen = localStorage.getItem(INTRO_SEEN_KEY) === '1'
+    } catch {}
+    // با خطای لینک یا گوگل برگشته؛ معرفی را دوباره نشان نده
+    setShowIntro(!seen && !searchParams.get('error'))
+  }, [searchParams])
+
+  // پایان معرفی: بازدیدکنندهٔ تازه احتمالاً حساب ندارد، پس فرم ثبت‌نام باز می‌شود
+  const finishIntro = () => {
+    try {
+      localStorage.setItem(INTRO_SEEN_KEY, '1')
+    } catch {}
+    setShowIntro(false)
+    setMode('signup')
+    setMessage(null)
+  }
+
+  const openIntro = () => {
+    haptic()
+    setShowIntro(true)
+  }
 
   const availability = useUsernameAvailability(username, mode === 'signup')
   const supabase = createClient()
@@ -182,6 +212,9 @@ export default function LoginPage() {
     </span>
   )
 
+  if (showIntro === null) return <div className="min-h-dvh" />
+  if (showIntro) return <IntroSlides doneLabel="ساخت حساب" onDone={finishIntro} />
+
   // بعد از ثبت‌نام: منتظر تأیید ایمیل
   if (mode === 'sent') {
     return (
@@ -231,6 +264,9 @@ export default function LoginPage() {
                 <p className="mt-1 text-[15px] text-muted-foreground">
                   دخل و خرجت، همیشه دم دستت
                 </p>
+                <Button type="button" variant="plain" size="nav" className="mt-1 font-medium" onClick={openIntro} disabled={isLoading}>
+                  کش لاگر چیه؟
+                </Button>
               </div>
               <Button type="button" size="lg" variant="secondary" className="w-full" onClick={handleGoogle} disabled={isLoading}>
                 <GoogleIcon />
