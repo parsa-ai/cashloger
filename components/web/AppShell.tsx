@@ -28,8 +28,14 @@ function AppShell({ children, signedIn }: { children: React.ReactNode; signedIn:
   }, [])
 
   useEffect(() => {
-    // در حالت توسعه سرویس‌ورکر باعث کش شدن فایل‌های قدیمی می‌شود
-    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return
+    if (!("serviceWorker" in navigator)) return
+    // در حالت توسعه سرویس‌ورکر باعث کش شدن فایل‌های قدیمی می‌شود؛ اگر از یک اجرای production
+    // روی همین آدرس جا مانده، پاکش می‌کنیم وگرنه صفحه و JS قدیمی را به جای کد تازه نشان می‌دهد
+    if (process.env.NODE_ENV !== "production") {
+      navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister()))
+      if ("caches" in window) caches.keys().then((names) => names.forEach((n) => caches.delete(n)))
+      return
+    }
 
     navigator.serviceWorker
       .register("/sw.js", { scope: "/", updateViaCache: "none" })
