@@ -25,10 +25,14 @@ export interface Unit {
     factor: number
 }
 
-// صندوق‌های آماده؛ بقیه (پوند، بیت‌کوین، تتر، سکه، …) را کاربر خودش با «دلخواه» می‌سازد
+// صندوق‌های آماده؛ با یک لمس نام و واحد پر می‌شود. بقیه را کاربر با «دیگر» می‌سازد
 export const BOX_PRESETS = [
     { id: "gold", label: "طلا", unit: "gram" },
     { id: "dollar", label: "دلار", unit: "dollar" },
+    { id: "euro", label: "یورو", unit: "euro" },
+    { id: "usdt", label: "تتر", unit: "usdt" },
+    { id: "coin", label: "سکه", unit: "coin" },
+    { id: "btc", label: "بیت‌کوین", unit: "btc" },
 ] as const
 
 // برای صندوق دلخواه: یک واحد پایه از هر خانواده

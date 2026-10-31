@@ -1,19 +1,22 @@
 "use client"
 
 import { SubmitEvent, useEffect, useMemo, useState } from "react"
-import { Check, Minus, Pencil, PiggyBank, Plus, Trash2 } from "lucide-react"
+import { Banknote, Check, Minus, Pencil, PiggyBank, Plus, Trash2 } from "lucide-react"
 import { happy } from "blobatar/expression"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogNav } from "@/components/ui/dialog"
 import { CategoryAvatar } from "@/components/web/Avatars"
+import { Chips } from "@/components/web/Chips"
 import { ColorPicker } from "@/components/web/ColorPicker"
 import { EmptyState } from "@/components/web/EmptyState"
 import { Group, IconTile, Row } from "@/components/web/Group"
 import { MoneyInput } from "@/components/web/MoneyInput"
+import { NavLink } from "@/components/web/NavLink"
 import { PersianCalendar } from "@/components/web/PersianCalendar"
 import { QuantityInput } from "@/components/web/QuantityInput"
-import { formatIn, freeAmount, getUnit, roundQty } from "@/lib/boxes"
+import { SegmentedControl } from "@/components/web/SegmentedControl"
+import { familyUnits, formatIn, freeAmount, getUnit, roundQty } from "@/lib/boxes"
 import { formatDeadline, fromDateKey, goalProgress, toDateKey } from "@/lib/goals"
 import { formatAmountWords, formatMoney } from "@/lib/money"
 import { suggestColor } from "@/lib/palette"
@@ -26,6 +29,7 @@ import { useMoneyUnit } from "@/store/useMoneyUnitStore"
 import { useUiStore } from "@/store/useUiStore"
 
 const FORM_ID = "goal-form"
+const CASH = "cash"
 
 function ProgressBar({ ratio, color, className }: { ratio: number; color: string; className?: string }) {
     return (
@@ -38,7 +42,7 @@ function ProgressBar({ ratio, color, className }: { ratio: number; color: string
     )
 }
 
-// واریز و برداشت‌های یک هدف، جدیدترین اول؛ حذف هر کدام با «برگرداندن»
+// واریز و برداشت‌های نقدی یک هدف، جدیدترین اول؛ حذف هر کدام با «برگرداندن»
 function GoalHistory({ goalId }: { goalId: string }) {
     const unit = useMoneyUnit()
     const entries = useLogStore((s) => s.entries)
@@ -52,7 +56,7 @@ function GoalHistory({ goalId }: { goalId: string }) {
     if (history.length === 0) return null
 
     return (
-        <Group title="واریز و برداشت‌ها">
+        <Group title="واریز و برداشت‌های نقدی">
             {history.map((entry) => {
                 const deposit = entry.mode === "decrease"
                 const Icon = deposit ? Plus : Minus
@@ -98,172 +102,191 @@ function GoalHistory({ goalId }: { goalId: string }) {
     )
 }
 
-// سهم صندوق‌ها (طلا، دلار، …) در هدف: افزودن از مقدار آزاد صندوق، یا برداشتن سهم
-function GoalHoldings({ goal, saved }: { goal: Goal; saved: number }) {
+// ترکیب پس‌انداز هدف: نقد و سهم هر صندوق (فقط وقتی هدف از صندوقی سهم دارد)
+function GoalBreakdown({ goal, cash }: { goal: Goal; cash: number }) {
     const unit = useMoneyUnit()
     const boxes = useLogStore((s) => s.boxes)
-    const goals = useLogStore((s) => s.goals)
     const stats = useBoxStats()
-    const setGoalHolding = useLogStore((s) => s.setGoalHolding)
-    const [adding, setAdding] = useState(false)
-    const [boxId, setBoxId] = useState<string | null>(null)
-    const [amount, setAmount] = useState<number | null>(null)
 
     const rows = goal.holdings.flatMap((h) => {
         const box = boxes.find((b) => b.id === h.box_id)
         return box ? [{ box, amount: h.amount }] : []
     })
-    const selected = boxes.find((b) => b.id === boxId) ?? boxes[0]
-    const current = selected ? (goal.holdings.find((h) => h.box_id === selected.id)?.amount ?? 0) : 0
-    // آنچه از این صندوق هنوز به هیچ هدفی نرفته
-    const selectedStats = selected ? stats.get(selected.id) : undefined
-    const selectedUnit = getUnit(selected?.unit ?? "piece")
-    const available = selected
-        ? Math.max(0, roundQty(freeAmount(selected.id, selectedStats?.amount ?? 0, goals, goal.id) - current))
-        : 0
+    if (rows.length === 0) return null
 
-    // مقدار به واحد نمایش صندوق وارد و به واحد پایه ذخیره می‌شود
-    const add = () => {
-        if (!selected || !amount) return
-        const value = Math.min(roundQty(amount * selectedUnit.factor), available)
-        if (value <= 0) return
-        setGoalHolding(goal.id, selected.id, current + value)
+    return (
+        <Group title="ترکیب پس‌انداز" footer="صندوق‌ها به میانگین قیمت خریدشان حساب می‌شوند.">
+            <Row
+                leading={
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-fill text-foreground">
+                        <Banknote className="size-4" />
+                    </span>
+                }
+                title="نقد"
+                trailing={<span className="num text-[15px] font-semibold">{formatMoney(cash, unit)}</span>}
+            />
+            {rows.map(({ box, amount }) => {
+                const s = stats.get(box.id)
+                const value = s?.avgPrice ? Math.round(Math.min(amount, s.amount) * s.avgPrice) : null
+                const display = getUnit(box.unit)
+                return (
+                    <Row
+                        key={box.id}
+                        leading={<CategoryAvatar label={box.label} color={box.color} size={32} />}
+                        title={box.label}
+                        subtitle={
+                            <>
+                                <span className="num">{formatIn(amount, display)}</span> {display.label}
+                            </>
+                        }
+                        trailing={
+                            value === null ? (
+                                <span className="text-[13px] text-muted-foreground">بدون قیمت</span>
+                            ) : (
+                                <span className="num text-[15px] font-semibold">{formatMoney(value, unit)}</span>
+                            )
+                        }
+                    />
+                )
+            })}
+        </Group>
+    )
+}
+
+// واریز و برداشت هدف از یک جا: منبع نقد (از موجودی ماه) یا یکی از صندوق‌ها (کنار گذاشتن بخشی از آن)
+function GoalMoney({ goal, cash, saved }: { goal: Goal; cash: number; saved: number }) {
+    const unit = useMoneyUnit()
+    const boxes = useLogStore((s) => s.boxes)
+    const goals = useLogStore((s) => s.goals)
+    const stats = useBoxStats()
+    const addLog = useLogStore((s) => s.addLog)
+    const removeLog = useLogStore((s) => s.removeLog)
+    const setGoalHolding = useLogStore((s) => s.setGoalHolding)
+
+    const [kind, setKind] = useState<"in" | "out">("in")
+    const [source, setSource] = useState(CASH)
+    const [amount, setAmount] = useState<number | null>(null)
+    const [unitId, setUnitId] = useState<string | null>(null)
+
+    const box = boxes.find((b) => b.id === source)
+    const boxUnit = box ? getUnit(box.unit) : null
+    const qtyUnits = boxUnit ? familyUnits(boxUnit) : []
+    const qtyUnit = qtyUnits.find((u) => u.id === unitId) ?? boxUnit
+    const boxStats = box ? stats.get(box.id) : undefined
+    const held = box ? (goal.holdings.find((h) => h.box_id === box.id)?.amount ?? 0) : 0
+    // آنچه از صندوق هنوز به هیچ هدفی نرفته
+    const free = box ? freeAmount(box.id, boxStats?.amount ?? 0, goals) : 0
+
+    const base = !amount ? 0 : qtyUnit ? roundQty(amount * qtyUnit.factor) : amount
+    const limit = kind === "in" ? (box ? free : Infinity) : box ? held : cash
+    const canSubmit = base > 0 && base <= limit
+
+    const chooseSource = (id: string) => {
+        setSource(id)
         setAmount(null)
-        setAdding(false)
+        setUnitId(null)
+    }
 
-        const undo = { label: "برگرداندن", onClick: () => setGoalHolding(goal.id, selected.id, current) }
-        const added = selectedStats?.avgPrice ? Math.round(value * selectedStats.avgPrice) : 0
+    const submit = () => {
+        if (!canSubmit) return
+        let undo: () => void
+        let added = 0
+        let message: string
+        if (box && qtyUnit) {
+            setGoalHolding(goal.id, box.id, roundQty(kind === "in" ? held + base : held - base))
+            undo = () => setGoalHolding(goal.id, box.id, held)
+            if (kind === "in" && boxStats?.avgPrice) added = Math.round(base * boxStats.avgPrice)
+            const what = `${formatIn(base, qtyUnit)} ${qtyUnit.label} ${box.label}`
+            message = kind === "in" ? `${what} برای این هدف کنار رفت` : `${what} به صندوق برگشت`
+        } else {
+            const id = addLog({
+                key: null,
+                goal: goal.id,
+                visitors: base,
+                date: new Date(),
+                mode: kind === "in" ? "decrease" : "increase",
+            })
+            undo = () => removeLog(id)
+            if (kind === "in") added = base
+            message = kind === "in" ? "از موجودی به پس‌انداز رفت" : "به موجودی برگشت"
+        }
+        setAmount(null)
+
+        const action = { label: "برگرداندن", onClick: undo }
         if (saved < goal.target && saved + added >= goal.target) {
             haptic([10, 40, 10, 40, 10])
-            toast(`به هدف «${goal.label}» رسیدی`, "success", undo)
+            toast(`به هدف «${goal.label}» رسیدی`, "success", action)
         } else {
             haptic([10, 40, 10])
-            toast(`${formatIn(value, selectedUnit)} ${selectedUnit.label} ${selected.label} به هدف اضافه شد`, "success", undo)
+            toast(message, "success", action)
         }
     }
 
-    const footer = adding && selected
-        ? `آزاد: ${formatIn(available, selectedUnit)} ${selectedUnit.label}${selectedStats?.avgPrice ? " · به میانگین قیمت خرید حساب می‌شود" : " · این صندوق قیمت خرید ندارد و در پیشرفت هدف حساب نمی‌شود"}`
-        : "از خود صندوق کم نمی‌شود؛ فقط برای این هدف کنار گذاشته می‌شود."
+    const qty = (v: number) => (qtyUnit ? `${formatIn(v, qtyUnit)} ${qtyUnit.label}` : "")
+    let footer: string
+    if (!box) {
+        footer =
+            kind === "in"
+                ? "از موجودی ماه کم می‌شود و در تراکنش‌ها دیده می‌شود."
+                : base > cash
+                  ? `نقد این هدف ${formatMoney(cash, unit)} ${unit.label} است.`
+                  : "به موجودی ماه برمی‌گردد."
+    } else if (kind === "in") {
+        footer =
+            free === 0
+                ? `${box.label} آزادی در صندوق نمانده؛ اول از صفحهٔ صندوق‌ها بخر.`
+                : `آزاد در صندوق ${qty(free)}. از صندوق کم نمی‌شود، فقط برای این هدف کنار گذاشته می‌شود.` +
+                  (boxStats?.avgPrice ? "" : " این صندوق قیمت خرید ندارد و در پیشرفت حساب نمی‌شود.")
+    } else {
+        footer = held === 0 ? `از ${box.label} چیزی در این هدف نیست.` : `در این هدف ${qty(held)}؛ به صندوق آزاد برمی‌گردد.`
+    }
 
     return (
         <div className="space-y-3">
-            <Group title="از صندوق‌ها" footer={footer}>
-                {rows.map(({ box, amount }) => {
-                    const boxStats = stats.get(box.id)
-                    const value = boxStats?.avgPrice ? Math.round(Math.min(amount, boxStats.amount) * boxStats.avgPrice) : null
-                    const display = getUnit(box.unit)
-                    return (
-                        <Row
-                            key={box.id}
-                            leading={<CategoryAvatar label={box.label} color={box.color} size={32} />}
-                            title={box.label}
-                            subtitle={
-                                <>
-                                    <span className="num">{formatIn(amount, display)}</span> {display.label}
-                                </>
-                            }
-                            trailing={
-                                <span className="flex items-center gap-1">
-                                    {value === null ? (
-                                        <span className="text-[13px] text-muted-foreground">بدون قیمت</span>
-                                    ) : (
-                                        <span className="num text-[15px] font-semibold">{formatMoney(value, unit)}</span>
-                                    )}
-                                    <button
-                                        type="button"
-                                        aria-label="برداشتن از هدف"
-                                        onClick={() => {
-                                            haptic()
-                                            setGoalHolding(goal.id, box.id, 0)
-                                            toast("از هدف برداشته شد", "default", {
-                                                label: "برگرداندن",
-                                                onClick: () => setGoalHolding(goal.id, box.id, amount),
-                                            })
-                                        }}
-                                        className="press -me-2 grid size-9 place-items-center text-muted-foreground"
-                                    >
-                                        <Trash2 className="size-4" />
-                                    </button>
-                                </span>
-                            }
-                        />
-                    )
-                })}
-                {boxes.length === 0 ? (
-                    <Row
-                        href="/boxes"
-                        leading={
-                            <span className="grid size-8 place-items-center rounded-full bg-tint text-primary">
-                                <Plus className="size-5" />
-                            </span>
-                        }
-                        title="ساخت صندوق طلا، دلار و…"
-                        tone="primary"
-                    />
-                ) : adding && selected ? (
-                    <>
-                        <div className="flex flex-wrap gap-2 border-b border-separator px-4 py-3">
-                            {boxes.map((box) => (
-                                <button
-                                    key={box.id}
-                                    type="button"
-                                    onClick={() => {
-                                        haptic()
-                                        setBoxId(box.id)
-                                    }}
-                                    className={cn(
-                                        "press h-8 rounded-full px-3 text-[13px]",
-                                        box.id === selected.id ? "bg-tint text-primary" : "bg-fill text-foreground"
-                                    )}
-                                >
-                                    {box.label}
-                                </button>
-                            ))}
-                        </div>
-                        <QuantityInput
-                            key={selected.id}
-                            value={amount}
-                            onChange={setAmount}
-                            unit={selectedUnit.label}
-                            placeholder="مقدار"
-                            label="مقدار از صندوق"
-                            autoFocus
-                        />
-                    </>
-                ) : (
-                    <Row
-                        onClick={() => {
-                            haptic()
-                            setAdding(true)
-                        }}
-                        leading={
-                            <span className="grid size-8 place-items-center rounded-full bg-tint text-primary">
-                                <Plus className="size-5" />
-                            </span>
-                        }
-                        title="افزودن از صندوق"
-                        tone="primary"
+            <SegmentedControl
+                value={kind}
+                onChange={setKind}
+                options={[
+                    { value: "in", label: "واریز" },
+                    { value: "out", label: "برداشت" },
+                ]}
+            />
+            <Group footer={footer}>
+                {boxes.length > 0 && (
+                    <Chips
+                        value={source}
+                        onChange={chooseSource}
+                        options={[{ value: CASH, label: "نقد" }, ...boxes.map((b) => ({ value: b.id, label: b.label }))]}
+                        className="border-b border-separator"
                     />
                 )}
+                {box && qtyUnit ? (
+                    <QuantityInput
+                        key={box.id}
+                        value={amount}
+                        onChange={setAmount}
+                        unit={qtyUnit.label}
+                        units={qtyUnits}
+                        onUnitChange={setUnitId}
+                        placeholder="مقدار"
+                        label={`مقدار ${box.label}`}
+                    />
+                ) : (
+                    <MoneyInput key={CASH} value={amount} onChange={setAmount} placeholder="مبلغ" label="مبلغ" />
+                )}
             </Group>
-            {adding && selected && (
-                <div className="grid grid-cols-2 gap-3">
-                    <Button type="button" disabled={!amount || available <= 0} onClick={add}>
-                        <Plus />
-                        افزودن
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => {
-                            setAdding(false)
-                            setAmount(null)
-                        }}
-                    >
-                        انصراف
-                    </Button>
-                </div>
+            <Button type="button" className="w-full" disabled={!canSubmit} onClick={submit}>
+                {kind === "in" ? <Plus /> : <Minus />}
+                {kind === "in" ? "واریز به هدف" : "برداشت از هدف"}
+            </Button>
+            {boxes.length === 0 && (
+                <p className="px-4 text-[13px] leading-5 text-muted-foreground">
+                    طلا یا دلار داری؟{" "}
+                    <NavLink href="/boxes" className="text-primary">
+                        صندوقش را بساز
+                    </NavLink>{" "}
+                    تا اینجا هم حساب شود.
+                </p>
             )}
         </div>
     )
@@ -282,35 +305,7 @@ function GoalDetail({
     onEdit: () => void
 }) {
     const unit = useMoneyUnit()
-    const addLog = useLogStore((s) => s.addLog)
-    const removeLog = useLogStore((s) => s.removeLog)
-    const [amount, setAmount] = useState<number | null>(null)
     const { remaining, ratio, done, perMonth, overdue } = goalProgress(goal, saved)
-    const fromBoxes = saved - cash
-
-    // واریز یک هزینه از موجودی است و برداشت پول را به موجودی برمی‌گرداند؛ هر دو در تراکنش‌ها دیده می‌شوند
-    const change = (sign: 1 | -1) => {
-        if (!amount) return
-        const value = sign === 1 ? amount : Math.min(amount, cash)
-        if (value <= 0) return
-        const id = addLog({
-            key: null,
-            goal: goal.id,
-            visitors: value,
-            date: new Date(),
-            mode: sign === 1 ? "decrease" : "increase",
-        })
-        setAmount(null)
-
-        const undo = { label: "برگرداندن", onClick: () => removeLog(id) }
-        if (sign === 1 && saved + value >= goal.target && saved < goal.target) {
-            haptic([10, 40, 10, 40, 10])
-            toast(`به هدف «${goal.label}» رسیدی`, "success", undo)
-        } else {
-            haptic([10, 40, 10])
-            toast(sign === 1 ? "از موجودی به پس‌انداز رفت" : "به موجودی برگشت", "success", undo)
-        }
-    }
 
     return (
         <>
@@ -339,11 +334,7 @@ function GoalDetail({
                             {Math.floor(ratio * 100).toLocaleString("fa-IR")}٪
                         </span>
                     </div>
-                    <ProgressBar
-                        ratio={ratio}
-                        color={done ? "var(--success)" : goal.color}
-                        className="mt-4 h-1.5"
-                    />
+                    <ProgressBar ratio={ratio} color={done ? "var(--success)" : goal.color} className="mt-4 h-1.5" />
                     <p className="mt-3 text-[13px] text-muted-foreground">
                         {done ? (
                             <span className="text-success">به هدف رسیدی</span>
@@ -360,31 +351,11 @@ function GoalDetail({
                             </>
                         )}
                     </p>
-                    {fromBoxes > 0 && (
-                        <p className="mt-1 text-[13px] text-muted-foreground">
-                            نقد <span className="num">{formatMoney(cash, unit)}</span> · صندوق‌ها{" "}
-                            <span className="num">{formatMoney(fromBoxes, unit)}</span>
-                        </p>
-                    )}
                 </section>
 
-                <div className="space-y-3">
-                    <Group title="واریز یا برداشت" footer="واریز از موجودی ماه کم می‌شود و برداشت به آن برمی‌گردد.">
-                        <MoneyInput value={amount} onChange={setAmount} placeholder="مبلغ" label="مبلغ واریز یا برداشت" />
-                    </Group>
-                    <div className="grid grid-cols-2 gap-3">
-                        <Button type="button" disabled={!amount} onClick={() => change(1)}>
-                            <Plus />
-                            واریز
-                        </Button>
-                        <Button type="button" variant="secondary" disabled={!amount || cash === 0} onClick={() => change(-1)}>
-                            <Minus />
-                            برداشت
-                        </Button>
-                    </div>
-                </div>
+                <GoalMoney goal={goal} cash={cash} saved={saved} />
 
-                <GoalHoldings goal={goal} saved={saved} />
+                <GoalBreakdown goal={goal} cash={cash} />
 
                 <GoalHistory goalId={goal.id} />
             </DialogBody>
@@ -464,7 +435,7 @@ function GoalForm({ goal, onDone }: { goal?: Goal; onDone: () => void }) {
                     {!goal && (
                         <Group
                             title="تا الان کنار گذاشته‌ام"
-                            footer="اختیاری؛ پولی که از قبل جدا کرده‌ای و از موجودی کم نمی‌شود. بعداً هم می‌توانی واریز کنی."
+                            footer="اختیاری؛ پولی که از قبل جدا کرده‌ای و از موجودی کم نمی‌شود. طلا و دلار را بعداً از خود هدف اضافه کن."
                         >
                             <MoneyInput value={saved} onChange={setSaved} placeholder="۰" label="پس‌انداز فعلی" />
                         </Group>
@@ -592,7 +563,7 @@ export function GoalsView() {
                 <EmptyState
                     expression={happy}
                     title="هنوز هدفی نداری"
-                    description="برای چیزی که می‌خواهی بخری هدف بگذار؛ هر واریز از موجودی‌ات کم می‌شود و پیشرفتش را می‌بینی."
+                    description="برای چیزی که می‌خواهی بخری هدف بگذار؛ با پول نقد یا طلا و دلارِ صندوق‌ها پرش کن و پیشرفتش را ببین."
                 />
             ) : (
                 <section className="rounded-xl bg-card px-4 pt-4 pb-3">
@@ -601,7 +572,6 @@ export function GoalsView() {
                         <span className="num">{formatMoney(total, unit)}</span>
                         <span className="ms-1.5 text-[15px] font-medium text-muted-foreground">{unit.label}</span>
                     </p>
-                    
                 </section>
             )}
 

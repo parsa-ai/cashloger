@@ -7,6 +7,7 @@ import { happy } from "blobatar/expression"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogNav } from "@/components/ui/dialog"
 import { CategoryAvatar } from "@/components/web/Avatars"
+import { Chips } from "@/components/web/Chips"
 import { ColorPicker } from "@/components/web/ColorPicker"
 import { EmptyState } from "@/components/web/EmptyState"
 import { Group, IconTile, Row } from "@/components/web/Group"
@@ -23,7 +24,6 @@ import {
     freeAmount,
     getUnit,
     roundQty,
-    Unit,
 } from "@/lib/boxes"
 import { formatAmountWords, formatMoney } from "@/lib/money"
 import { navigate } from "@/lib/nav"
@@ -41,99 +41,16 @@ const EMPTY_STATS: BoxStats = { amount: 0, avgPrice: null, value: null }
 
 type Preset = (typeof BOX_PRESETS)[number]["id"] | "custom"
 
-// پیچ گاوصندوق: صفحهٔ مدرج با دستگیرهٔ سه‌پره به رنگ صندوق
-function SafeDial({ color, size = 64, spin }: { color: string; size?: number; spin?: boolean }) {
-    return (
-        <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden className="shrink-0">
-            <circle cx="32" cy="32" r="31" className="fill-fill" />
-            {Array.from({ length: 24 }, (_, i) => (
-                <line
-                    key={i}
-                    x1="32"
-                    y1={i % 6 === 0 ? 3.5 : 4.5}
-                    x2="32"
-                    y2={i % 6 === 0 ? 9 : 7.5}
-                    transform={`rotate(${i * 15} 32 32)`}
-                    className={i === 0 ? "stroke-foreground" : "stroke-muted-foreground/45"}
-                    strokeWidth={i % 6 === 0 ? 1.6 : 1}
-                    strokeLinecap="round"
-                />
-            ))}
-            <g className={cn(spin && "animate-dial-spin")} style={{ transformOrigin: "32px 32px" }}>
-                <circle cx="32" cy="32" r="19" fill={color} />
-                <circle cx="32" cy="32" r="19" fill="none" stroke="white" strokeOpacity="0.25" strokeWidth="1.5" />
-                {[0, 120, 240].map((deg) => (
-                    <g key={deg} transform={`rotate(${deg} 32 32)`}>
-                        <line x1="32" y1="32" x2="32" y2="16" stroke="white" strokeWidth="3.2" strokeLinecap="round" />
-                        <circle cx="32" cy="15" r="2.6" fill="white" />
-                    </g>
-                ))}
-                <circle cx="32" cy="32" r="5" fill="white" />
-                <circle cx="32" cy="32" r="2" fill={color} />
-            </g>
-        </svg>
-    )
-}
-
-// درِ گاوصندوق: قاب داخلی به رنگ صندوق با دو لولا در لبهٔ شروع
-function SafeDoor({ color, className, children }: { color: string; className?: string; children: React.ReactNode }) {
-    return (
-        <div className="relative rounded-xl bg-card p-1.5">
-            <span className="absolute top-[22%] start-0 h-[14%] w-[3px] rounded-full bg-fill-strong" />
-            <span className="absolute bottom-[22%] start-0 h-[14%] w-[3px] rounded-full bg-fill-strong" />
-            <div
-                className={cn("rounded-lg border-[1.5px]", className)}
-                style={{ borderColor: `color-mix(in oklch, ${color} 45%, transparent)` }}
-            >
-                {children}
-            </div>
-        </div>
-    )
-}
-
-function UnitChips({ units, value, onChange }: { units: Unit[]; value: string; onChange: (id: string) => void }) {
-    return (
-        <div className="flex flex-wrap gap-2 px-4 py-3">
-            {units.map((u) => (
-                <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => {
-                        haptic()
-                        onChange(u.id)
-                    }}
-                    className={cn(
-                        "press h-8 rounded-full px-3 text-[13px]",
-                        u.id === value ? "bg-tint text-primary" : "bg-fill text-foreground"
-                    )}
-                >
-                    {u.label}
-                </button>
-            ))}
-        </div>
-    )
-}
-
-// بهای خرید صندوق به واحد پول انتخابی، یا «بدون قیمت»
-function StatsValue({ stats, className }: { stats: BoxStats; className?: string }) {
-    const unit = useMoneyUnit()
-    if (stats.value === null) return <span className={cn("text-muted-foreground", className)}>بدون قیمت</span>
-    return (
-        <span className={className}>
-            <span className="num">{formatMoney(stats.value, unit)}</span> {unit.label}
-        </span>
-    )
-}
-
 const formatDate = (iso: string) =>
     new Date(iso).toLocaleDateString("fa-IR", { day: "numeric", month: "long", year: "numeric" })
 
 // خرید و فروش‌های یک صندوق، جدیدترین اول؛ حذف هر کدام با «برگرداندن»
-function BoxHistory({ box, display }: { box: Box; display: Unit }) {
+function BoxHistory({ box }: { box: Box }) {
     const unit = useMoneyUnit()
     const entries = useLogStore((s) => s.boxEntries)
     const removeBoxEntry = useLogStore((s) => s.removeBoxEntry)
     const restoreBoxEntry = useLogStore((s) => s.restoreBoxEntry)
+    const display = getUnit(box.unit)
 
     const history = useMemo(
         () => entries.filter((e) => e.box_id === box.id).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)),
@@ -165,7 +82,12 @@ function BoxHistory({ box, display }: { box: Box; display: Unit }) {
                                 <Icon className="size-4" strokeWidth={2.4} />
                             </span>
                         }
-                        title={buy ? "خرید" : "فروش"}
+                        title={
+                            <>
+                                {buy ? "خرید" : "فروش"} <span className="num">{formatIn(entry.amount, display)}</span>{" "}
+                                {display.label}
+                            </>
+                        }
                         subtitle={
                             <>
                                 {formatDate(entry.occurred_at)}
@@ -179,10 +101,11 @@ function BoxHistory({ box, display }: { box: Box; display: Unit }) {
                         }
                         trailing={
                             <span className="flex items-center gap-1">
-                                <span className={cn("num text-[15px] font-semibold", buy && "text-success")}>
-                                    {buy ? "+" : "−"}
-                                    {formatIn(entry.amount, display)}
-                                </span>
+                                {entry.price && (
+                                    <span className={cn("num text-[15px] font-semibold", !buy && "text-success")}>
+                                        {formatMoney(Math.round(entry.amount * entry.price), unit)}
+                                    </span>
+                                )}
                                 <button
                                     type="button"
                                     aria-label="حذف"
@@ -200,33 +123,33 @@ function BoxHistory({ box, display }: { box: Box; display: Unit }) {
     )
 }
 
-function BoxDetail({ box, stats, onEdit }: { box: Box; stats: BoxStats; onEdit: () => void }) {
-    const unit = useMoneyUnit()
+// خرید یا فروش: یک انتخاب، یک فرم، یک دکمه. قیمت فقط برای خرید لازم است (بهای صندوق از خریدها می‌آید)
+function BoxTrade({ box, stats }: { box: Box; stats: BoxStats }) {
     const goals = useLogStore((s) => s.goals)
     const addBoxEntry = useLogStore((s) => s.addBoxEntry)
     const removeBoxEntry = useLogStore((s) => s.removeBoxEntry)
-    const openGoal = useUiStore((s) => s.openGoal)
 
     const display = getUnit(box.unit)
-    const units = familyUnits(display)
-    const [tradeUnitId, setTradeUnitId] = useState(display.id)
-    const tradeUnit = getUnit(tradeUnitId)
+    const [kind, setKind] = useState<"buy" | "sell">("buy")
+    const [unitId, setUnitId] = useState(display.id)
     const [amount, setAmount] = useState<number | null>(null)
     const [price, setPrice] = useState<number | null>(null)
+    const tradeUnit = getUnit(unitId)
 
     const free = freeAmount(box.id, stats.amount, goals)
-    const used = roundQty(stats.amount - free)
-    const inGoals = goals
-        .map((g) => ({ goal: g, amount: g.holdings.find((h) => h.box_id === box.id)?.amount ?? 0 }))
-        .filter((x) => x.amount > 0)
+    const reserved = roundQty(stats.amount - free)
+    const base = amount ? roundQty(amount * tradeUnit.factor) : 0
+    const over = kind === "sell" && base > free
+    const canSubmit = base > 0 && (kind === "buy" ? !!price : !over)
 
-    // مقدار و قیمت به واحد انتخابی وارد می‌شوند و به واحد پایه ذخیره
-    const trade = (kind: "buy" | "sell") => {
-        if (!amount) return
-        const base = roundQty(amount * tradeUnit.factor)
-        const value = kind === "buy" ? base : Math.min(base, free)
-        if (value <= 0 || (kind === "buy" && !price)) return
-        const id = addBoxEntry({ box_id: box.id, kind, amount: value, price: price ? price / tradeUnit.factor : null })
+    const submit = () => {
+        if (!canSubmit) return
+        const id = addBoxEntry({
+            box_id: box.id,
+            kind,
+            amount: base,
+            price: kind === "buy" && price ? price / tradeUnit.factor : null,
+        })
         setAmount(null)
         setPrice(null)
         haptic([10, 40, 10])
@@ -235,6 +158,64 @@ function BoxDetail({ box, stats, onEdit }: { box: Box; stats: BoxStats; onEdit: 
             onClick: () => removeBoxEntry(id),
         })
     }
+
+    const inUnit = (v: number) => `${formatIn(v, tradeUnit)} ${tradeUnit.label}`
+    const footer =
+        kind === "buy"
+            ? amount && price
+                ? `جمع ${formatAmountWords(Math.round(amount * price))}`
+                : `قیمت امروزِ هر ${tradeUnit.label} را بنویس تا بهای صندوق درست حساب شود.`
+            : free === 0
+              ? reserved > 0
+                  ? "همهٔ این صندوق برای اهداف کنار گذاشته شده؛ اول از هدف برش دار."
+                  : "صندوق خالی است."
+              : `قابل فروش ${inUnit(free)}${reserved > 0 ? ` · ${inUnit(reserved)} برای اهداف کنار گذاشته شده` : ""}`
+
+    return (
+        <div className="space-y-3">
+            <SegmentedControl
+                value={kind}
+                onChange={setKind}
+                options={[
+                    { value: "buy", label: "خرید" },
+                    { value: "sell", label: "فروش" },
+                ]}
+            />
+            <Group footer={footer}>
+                <QuantityInput
+                    value={amount}
+                    onChange={setAmount}
+                    unit={tradeUnit.label}
+                    units={familyUnits(display)}
+                    onUnitChange={setUnitId}
+                    placeholder="مقدار"
+                    label="مقدار"
+                    className={cn(kind === "buy" && "border-b border-separator")}
+                />
+                {kind === "buy" && (
+                    <div className="flex items-center ps-4">
+                        <span className="shrink-0 text-[15px] text-muted-foreground">هر {tradeUnit.label}</span>
+                        <MoneyInput value={price} onChange={setPrice} placeholder="قیمت امروز" label="قیمت هر واحد" className="flex-1" />
+                    </div>
+                )}
+            </Group>
+            <Button type="button" className="w-full" disabled={!canSubmit} onClick={submit}>
+                {kind === "buy" ? <Plus /> : <Minus />}
+                {kind === "buy" ? "ثبت خرید" : "ثبت فروش"}
+            </Button>
+        </div>
+    )
+}
+
+function BoxDetail({ box, stats, onEdit }: { box: Box; stats: BoxStats; onEdit: () => void }) {
+    const unit = useMoneyUnit()
+    const goals = useLogStore((s) => s.goals)
+    const openGoal = useUiStore((s) => s.openGoal)
+    const display = getUnit(box.unit)
+
+    const inGoals = goals
+        .map((g) => ({ goal: g, amount: g.holdings.find((h) => h.box_id === box.id)?.amount ?? 0 }))
+        .filter((x) => x.amount > 0)
 
     return (
         <>
@@ -247,71 +228,40 @@ function BoxDetail({ box, stats, onEdit }: { box: Box; stats: BoxStats; onEdit: 
                 }
             />
             <DialogBody>
-                <SafeDoor color={box.color} className="flex items-center gap-4 px-4 py-4">
-                    <SafeDial color={box.color} size={84} spin />
-                    <div className="min-w-0 flex-1">
-                        <p className="truncate text-[28px] leading-tight font-bold">
-                            <span className="num">{formatIn(stats.amount, display)}</span>
-                            <span className="ms-1.5 text-[15px] font-medium text-muted-foreground">{display.label}</span>
-                        </p>
-                        <p className="text-[13px] text-muted-foreground">
-                            بهای خرید <StatsValue stats={stats} />
-                        </p>
-                        {stats.avgPrice && (
-                            <p className="text-[13px] text-muted-foreground">
-                                میانگین هر {display.label}{" "}
-                                <span className="num">{formatMoney(stats.avgPrice * display.factor, unit)}</span>
+                <section className="rounded-xl bg-card p-4">
+                    <div className="flex items-center gap-3">
+                        <CategoryAvatar label={box.label} color={box.color} size={44} />
+                        <div className="min-w-0 flex-1">
+                            <p className="truncate text-[28px] leading-tight font-bold">
+                                <span className="num">{formatIn(stats.amount, display)}</span>
+                                <span className="ms-1.5 text-[15px] font-medium text-muted-foreground">{display.label}</span>
                             </p>
-                        )}
-                        {used > 0 && (
-                            <p className="text-[13px] text-muted-foreground">
-                                <span className="num">{formatIn(used, display)}</span> در اهداف ·{" "}
-                                <span className="num">{formatIn(free, display)}</span> آزاد
+                            <p className="truncate text-[13px] text-muted-foreground">
+                                {stats.value !== null ? (
+                                    <>
+                                        به قیمت خرید <span className="num">{formatMoney(stats.value, unit)}</span> {unit.label}
+                                    </>
+                                ) : stats.amount > 0 ? (
+                                    "قیمت خرید ثبت نشده"
+                                ) : (
+                                    "هنوز خریدی ثبت نشده"
+                                )}
                             </p>
-                        )}
-                    </div>
-                </SafeDoor>
-
-                <div className="space-y-3">
-                    <Group title="خرید یا فروش">
-                        {units.length > 1 && (
-                            <div className="border-b border-separator">
-                                <UnitChips units={units} value={tradeUnitId} onChange={setTradeUnitId} />
-                            </div>
-                        )}
-                        <QuantityInput
-                            value={amount}
-                            onChange={setAmount}
-                            unit={tradeUnit.label}
-                            placeholder="مقدار"
-                            label="مقدار"
-                            className="border-b border-separator"
-                        />
-                        <div className="flex items-center ps-4">
-                            <span className="shrink-0 text-[15px] text-muted-foreground">هر {tradeUnit.label}</span>
-                            <MoneyInput value={price} onChange={setPrice} placeholder="قیمت امروز" label="قیمت هر واحد" className="flex-1" />
                         </div>
-                    </Group>
-                    <p className="px-4 text-[13px] leading-5 text-muted-foreground">
-                        {amount && price
-                            ? `جمع ${formatAmountWords(Math.round(amount * price))}`
-                            : "قیمت امروز را وارد کن؛ برای خرید لازم است و برای فروش اختیاری."}
-                        {used > 0 && " سهم اهداف را نمی‌شود فروخت؛ اول از هدف کمش کن."}
-                    </p>
-                    <div className="grid grid-cols-2 gap-3">
-                        <Button type="button" disabled={!amount || !price} onClick={() => trade("buy")}>
-                            <Plus />
-                            خرید
-                        </Button>
-                        <Button type="button" variant="secondary" disabled={!amount || free === 0} onClick={() => trade("sell")}>
-                            <Minus />
-                            فروش
-                        </Button>
                     </div>
-                </div>
+                    {stats.avgPrice && stats.amount > 0 && (
+                        <p className="mt-3 border-t border-separator pt-3 text-[13px] text-muted-foreground">
+                            میانگین خرید هر {display.label}{" "}
+                            <span className="num text-foreground">{formatMoney(stats.avgPrice * display.factor, unit)}</span>{" "}
+                            {unit.label}
+                        </p>
+                    )}
+                </section>
+
+                <BoxTrade box={box} stats={stats} />
 
                 {inGoals.length > 0 && (
-                    <Group title="در اهداف">
+                    <Group title="کنار گذاشته برای اهداف">
                         {inGoals.map(({ goal, amount }) => (
                             <Row
                                 key={goal.id}
@@ -333,7 +283,7 @@ function BoxDetail({ box, stats, onEdit }: { box: Box; stats: BoxStats; onEdit: 
                     </Group>
                 )}
 
-                <BoxHistory box={box} display={display} />
+                <BoxHistory box={box} />
             </DialogBody>
         </>
     )
@@ -347,7 +297,7 @@ function BoxForm({ box, onDone }: { box?: Box; onDone: () => void }) {
     const removeBox = useLogStore((s) => s.removeBox)
 
     const unused = BOX_PRESETS.find((p) => !boxes.some((b) => b.label === p.label))
-    const [preset, setPreset] = useState<Preset>(box ? "custom" : (unused?.id ?? "custom"))
+    const [preset, setPreset] = useState<Preset>(unused?.id ?? "custom")
     const [label, setLabel] = useState(box?.label ?? unused?.label ?? "")
     const [unitId, setUnitId] = useState<string>(box?.unit ?? unused?.unit ?? "piece")
     const [amount, setAmount] = useState<number | null>(null)
@@ -356,7 +306,8 @@ function BoxForm({ box, onDone }: { box?: Box; onDone: () => void }) {
     const [confirmDelete, setConfirmDelete] = useState(false)
 
     const unit = getUnit(unitId)
-    const units = familyUnits(unit)
+    // صندوق دلخواهِ جدید هر واحدی می‌تواند بگیرد؛ بقیه فقط بین واحدهای همان نوع (گرم/مثقال/سوت) جابه‌جا می‌شوند
+    const unitOptions = !box && preset === "custom" ? BASE_UNITS : familyUnits(unit)
     const trimmed = label.trim()
     // خرید اولیه بدون قیمت ثبت نمی‌شود
     const valid = !!trimmed && (!amount || !!price)
@@ -408,54 +359,52 @@ function BoxForm({ box, onDone }: { box?: Box; onDone: () => void }) {
             <DialogBody>
                 <form id={FORM_ID} onSubmit={handleSubmit} className="space-y-6">
                     {!box && (
-                        <SegmentedControl
-                            value={preset}
-                            onChange={choosePreset}
-                            options={[
-                                ...BOX_PRESETS.map((p) => ({ value: p.id as Preset, label: p.label })),
-                                { value: "custom" as Preset, label: "دلخواه" },
-                            ]}
-                        />
+                        <Group title="چی نگه می‌داری؟">
+                            <Chips
+                                value={preset}
+                                onChange={choosePreset}
+                                options={[
+                                    ...BOX_PRESETS.map((p) => ({ value: p.id as Preset, label: p.label })),
+                                    { value: "custom" as Preset, label: "دیگر" },
+                                ]}
+                            />
+                        </Group>
                     )}
 
                     <Group>
                         <div className="flex items-center gap-3 ps-3 pe-4">
-                            <SafeDial color={color} size={36} />
+                            <CategoryAvatar label={trimmed || "؟"} color={color} size={36} />
                             <input
                                 value={label}
                                 onChange={(e) => setLabel(e.target.value)}
-                                placeholder={preset === "custom" ? "مثلاً پوند، بیت‌کوین، تتر" : "نام صندوق"}
+                                placeholder={preset === "custom" && !box ? "مثلاً پوند، نقره، سهام" : "نام صندوق"}
                                 maxLength={40}
                                 enterKeyHint="next"
+                                autoFocus={!box && preset === "custom"}
                                 className="h-[52px] min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground/70"
                             />
                         </div>
                     </Group>
 
-                    {/* صندوق دلخواه: نوع واحد؛ بعد از ساخت فقط واحد نمایش در همان نوع عوض می‌شود */}
-                    {!box && preset === "custom" && (
-                        <Group title="نوع واحد">
-                            <UnitChips
-                                units={BASE_UNITS}
-                                value={BASE_UNITS.find((u) => u.family === unit.family)?.id ?? ""}
+                    {unitOptions.length > 1 && (
+                        <Group title="واحد" footer={box ? "فقط شکل نمایش عوض می‌شود؛ مقدارها خودشان تبدیل می‌شوند." : undefined}>
+                            <Chips
+                                value={unitOptions.some((u) => u.id === unitId) ? unitId : ""}
                                 onChange={setUnitId}
+                                options={unitOptions.map((u) => ({ value: u.id, label: u.label }))}
                             />
-                        </Group>
-                    )}
-
-                    {units.length > 1 && (
-                        <Group title="واحد نمایش" footer={box ? "فقط شکل نمایش عوض می‌شود؛ مقدارها تبدیل می‌شوند." : undefined}>
-                            <UnitChips units={units} value={unitId} onChange={setUnitId} />
                         </Group>
                     )}
 
                     {!box && (
                         <Group
-                            title="الان چقدر داری"
+                            title="الان چقدر داری؟"
                             footer={
                                 amount && !price
-                                    ? "قیمت هر واحد را هم وارد کن."
-                                    : "اختیاری؛ با قیمت همان روز به‌عنوان اولین خرید ثبت می‌شود. بعداً هم می‌توانی خرید و فروش کنی."
+                                    ? `قیمتی که هر ${unit.label} را خریدی هم بنویس.`
+                                    : amount && price
+                                      ? `جمع ${formatAmountWords(Math.round(amount * price))}`
+                                      : "اختیاری؛ به‌عنوان اولین خرید ثبت می‌شود."
                             }
                         >
                             <QuantityInput
@@ -542,34 +491,9 @@ function useBoxesTotal() {
     const stats = useBoxStats()
     return useMemo(() => {
         let total = 0
-        let unpriced = 0
-        for (const s of stats.values()) {
-            if (s.value === null) {
-                if (s.amount > 0) unpriced++
-            } else total += s.value
-        }
-        return { total, unpriced }
+        for (const s of stats.values()) if (s.value !== null) total += s.value
+        return total
     }, [stats])
-}
-
-// کارت گاوصندوق در شبکهٔ صفحهٔ صندوق‌ها
-function SafeCard({ box, stats, onOpen }: { box: Box; stats: BoxStats; onOpen: () => void }) {
-    const display = getUnit(box.unit)
-    return (
-        <button type="button" onClick={onOpen} className="press-scale block w-full text-right">
-            <SafeDoor color={box.color} className="flex flex-col items-center px-3 pt-3 pb-3">
-                <span className="w-full truncate text-[15px] font-medium">{box.label}</span>
-                <span className="my-3">
-                    <SafeDial color={box.color} size={68} />
-                </span>
-                <span className="w-full truncate text-center text-[17px] font-semibold">
-                    <span className="num">{formatIn(stats.amount, display)}</span>
-                    <span className="ms-1 text-[13px] font-normal text-muted-foreground">{display.label}</span>
-                </span>
-                <StatsValue stats={stats} className="w-full truncate text-center text-[12px] text-muted-foreground" />
-            </SafeDoor>
-        </button>
-    )
 }
 
 // صفحهٔ صندوق‌ها: دارایی‌هایی به واحد دیگر (طلا، دلار، …) و بهای خریدشان
@@ -578,7 +502,7 @@ export function BoxesView() {
     const boxes = useLogStore((s) => s.boxes)
     const stats = useBoxStats()
     const openBox = useUiStore((s) => s.openBox)
-    const { total, unpriced } = useBoxesTotal()
+    const total = useBoxesTotal()
 
     const open = (id?: string) => {
         haptic()
@@ -591,38 +515,65 @@ export function BoxesView() {
                 <EmptyState
                     expression={happy}
                     title="هنوز صندوقی نداری"
-                    description="طلا، دلار یا هر دارایی دیگری که داری را در گاوصندوقش نگه دار؛ هر خرید با قیمت همان روز ثبت می‌شود."
+                    description="طلا، دلار یا هر دارایی دیگری که داری را اینجا نگه دار و خرید و فروشش را ثبت کن."
                 />
             ) : (
                 <section className="rounded-xl bg-card px-4 pt-4 pb-3">
-                    <p className="text-[13px] text-muted-foreground">بهای خرید همه</p>
+                    <p className="text-[13px] text-muted-foreground">ارزش صندوق‌ها به قیمت خرید</p>
                     <p className="text-[34px] leading-tight font-bold">
                         <span className="num">{formatMoney(total, unit)}</span>
                         <span className="ms-1.5 text-[15px] font-medium text-muted-foreground">{unit.label}</span>
                     </p>
-                    {unpriced > 0 && (
-                        <p className="mt-1 text-[13px] text-muted-foreground">
-                            <span className="num">{unpriced.toLocaleString("fa-IR")}</span> صندوق بدون قیمت حساب نشده
-                        </p>
-                    )}
                 </section>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
-                {boxes.map((box) => (
-                    <SafeCard key={box.id} box={box} stats={stats.get(box.id) ?? EMPTY_STATS} onOpen={() => open(box.id)} />
-                ))}
-                <button
-                    type="button"
+            <Group>
+                {boxes.map((box) => {
+                    const s = stats.get(box.id) ?? EMPTY_STATS
+                    const display = getUnit(box.unit)
+                    return (
+                        <Row
+                            key={box.id}
+                            onClick={() => open(box.id)}
+                            leading={<CategoryAvatar label={box.label} color={box.color} size={32} />}
+                            title={box.label}
+                            subtitle={
+                                s.avgPrice && s.amount > 0 ? (
+                                    <>
+                                        میانگین هر {display.label}{" "}
+                                        <span className="num">{formatMoney(s.avgPrice * display.factor, unit)}</span>
+                                    </>
+                                ) : s.amount > 0 ? (
+                                    "بدون قیمت خرید"
+                                ) : (
+                                    "خالی"
+                                )
+                            }
+                            trailing={
+                                <span className="text-left leading-tight">
+                                    <span className="block text-[15px] font-semibold">
+                                        <span className="num">{formatIn(s.amount, display)}</span>{" "}
+                                        <span className="text-[13px] font-normal text-muted-foreground">{display.label}</span>
+                                    </span>
+                                    {s.value !== null && s.amount > 0 && (
+                                        <span className="num block text-[12px] text-muted-foreground">{formatMoney(s.value, unit)}</span>
+                                    )}
+                                </span>
+                            }
+                        />
+                    )
+                })}
+                <Row
                     onClick={() => open()}
-                    className="press-scale flex min-h-[176px] flex-col items-center justify-center gap-2 rounded-xl bg-fill text-primary"
-                >
-                    <span className="grid size-11 place-items-center rounded-full bg-tint">
-                        <Plus className="size-6" />
-                    </span>
-                    <span className="text-[15px]">صندوق جدید</span>
-                </button>
-            </div>
+                    leading={
+                        <span className="grid size-8 place-items-center rounded-full bg-tint text-primary">
+                            <Plus className="size-5" />
+                        </span>
+                    }
+                    title="صندوق جدید"
+                    tone="primary"
+                />
+            </Group>
 
             <BoxSheet />
         </div>
@@ -633,7 +584,7 @@ export function BoxesView() {
 export function BoxesLink() {
     const unit = useMoneyUnit()
     const boxes = useLogStore((s) => s.boxes)
-    const { total } = useBoxesTotal()
+    const total = useBoxesTotal()
 
     return (
         <Row
