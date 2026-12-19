@@ -18,6 +18,7 @@ import { useBlobName, useProfile } from '@/components/web/ProfileProvider'
 import { ThemeSettings } from '@/components/web/ThemeSettings'
 import { cleanUsername, useUsernameAvailability } from '@/hooks/useUsernameAvailability'
 import { disablePush } from '@/lib/push'
+import { clearSnapshot } from '@/lib/sync'
 import { createClient } from '@/lib/supabase/client'
 import { haptic } from '@/lib/utils'
 import { useLogStore } from '@/store/useChartStore'
@@ -130,10 +131,16 @@ function UsernameSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o
     if (value === current || availability === 'invalid' || availability === 'taken') return
     setIsSaving(true)
     const supabase = createClient()
+    const userId = useLogStore.getState().userId
     const { data: { session } } = await supabase.auth.getSession()
+    if (!userId || session?.user.id !== userId) {
+      setIsSaving(false)
+      setError('برای ذخیره دوباره وارد حسابت شو')
+      return
+    }
     const { error } = await supabase
       .from('profiles')
-      .upsert({ id: session?.user.id, username: value, updated_at: new Date().toISOString() }, { onConflict: 'id' })
+      .upsert({ id: userId, username: value, updated_at: new Date().toISOString() }, { onConflict: 'id' })
     setIsSaving(false)
     if (error) {
       setError(error.code === '23505' ? 'این نام کاربری گرفته شده' : error.message)
@@ -221,7 +228,6 @@ function formatSyncTime(timestamp: number | null) {
 }
 
 export function UserView() {
-  const router = useRouter()
   const supabase = createClient()
   const { username, email } = useProfile()
   const blobName = useBlobName()
@@ -254,11 +260,16 @@ export function UserView() {
       haptic()
       return
     }
-    await disablePush()
-    await supabase.auth.signOut()
-    reset(true)
-    router.push('/login')
-    router.refresh()
+    const userId = useLogStore.getState().userId
+    await disablePush().catch(() => {})
+    const { error } = await supabase.auth.signOut()
+    if (error) {
+      toast(error.message, 'error')
+      return
+    }
+    if (userId) clearSnapshot(userId)
+    if (useLogStore.getState().userId === userId) reset()
+    window.location.replace('/login')
   }
 
   return (

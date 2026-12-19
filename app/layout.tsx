@@ -10,7 +10,6 @@ import DataLoader from "@/components/web/DataLoader";
 import { AppHeader } from "@/components/web/AppHeader";
 import { InstallPrompt } from "@/components/web/InstallPrompt";
 import { Onboarding } from "@/components/web/Onboarding";
-import { ProfileProvider } from "@/components/web/ProfileProvider";
 import { ReminderBridge } from "@/components/web/Reminders";
 import { TransactionSheetHost } from "@/components/web/TransactionSheet";
 import { SwipeNav } from "@/components/web/SwipeNav";
@@ -59,10 +58,7 @@ export const viewport: Viewport = {
 async function getSession() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { user: null, username: null }
-  // اگر مایگریشن پروفایل هنوز اجرا نشده، فقط بدون نام کاربری ادامه می‌دهیم
-  const { data: profile } = await supabase.from('profiles').select('username').eq('id', user.id).maybeSingle()
-  return { user, username: (profile?.username as string | undefined) ?? null }
+  return !!user
 }
 
 export default async function RootLayout({
@@ -70,7 +66,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const { user, username } = await getSession()
+  const signedIn = await getSession()
 
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning className={vazirmatn.variable}>
@@ -88,12 +84,11 @@ export default async function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <ProfileProvider username={username} email={user?.email ?? null}>
-            <AppShell signedIn={!!user}>
-              <DataLoader userId={user?.id ?? null} />
-              <Toaster />
-              <InstallPrompt />
-              {user ? (
+          <AppShell signedIn={signedIn}>
+            <Toaster />
+            <InstallPrompt />
+            {signedIn ? (
+              <DataLoader>
                 <div className="flex min-h-dvh flex-col">
                   <AppHeader />
                   <main className="mx-auto w-full max-w-2xl flex-1 overflow-x-clip px-4 pt-[calc(env(safe-area-inset-top)+68px)] pb-[calc(max(env(safe-area-inset-bottom),12px)+96px)]">
@@ -106,11 +101,11 @@ export default async function RootLayout({
                   <Onboarding />
                   <ReminderBridge />
                 </div>
-              ) : (
-                children
-              )}
-            </AppShell>
-          </ProfileProvider>
+              </DataLoader>
+            ) : (
+              children
+            )}
+          </AppShell>
         </ThemeProvider>
       </body>
     </html>

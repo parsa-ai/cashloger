@@ -1,13 +1,14 @@
 // سرویس‌ورکر کش لاگر: صفحات و فایل‌های برنامه را کش می‌کند تا بدون اینترنت هم باز شود.
 // داده‌ها جدا از این فایل، در حافظهٔ دستگاه و صف همگام‌سازی نگه داشته می‌شوند.
 
-const VERSION = "v7";
+const VERSION = "v8";
 // اگر سرور تا این مدت جواب نداد (اینترنت ضعیف یا قطع ولی وصل‌نما)، نسخهٔ ذخیره‌شده نمایش داده می‌شود
 // (کوتاه، چون تا آن موقع صفحه سفید/سیاه است و نسخهٔ ذخیره‌شده هم همان اسکلت‌ها را دارد؛ داده‌ها سمت کاربر بار می‌شوند)
 const NAV_TIMEOUT = 1500;
 const SHELL_CACHE = `shell-${VERSION}`;
 const STATIC_CACHE = `static-${VERSION}`;
 const PAGES_CACHE = `pages-${VERSION}`;
+const APP_PAGES = ["/", "/logs", "/user", "/categories", "/goals", "/boxes"];
 
 const SHELL_FILES = [
     "/offline.html",
@@ -71,6 +72,7 @@ async function storePage(pathname, response) {
 }
 
 async function cachePage(url) {
+    if (!APP_PAGES.includes(url)) return;
     try {
         const response = await fetch(url, { credentials: "same-origin" });
         if (isCacheablePage(response)) await storePage(new URL(url, self.location.origin).pathname, response);
@@ -103,7 +105,7 @@ async function handleNavigation(event) {
     const url = new URL(request.url);
 
     // بازگشت از ورود با گوگل و API باید حتماً به سرور برسند
-    if (url.pathname.startsWith("/auth/") || url.pathname.startsWith("/api/")) {
+    if (!APP_PAGES.includes(url.pathname)) {
         try {
             return await fetch(request);
         } catch {
@@ -120,7 +122,7 @@ async function handleNavigation(event) {
     network.catch(() => {});
 
     const pages = await caches.open(PAGES_CACHE);
-    const cached = (await pages.match(url.pathname)) || (await pages.match("/"));
+    const cached = await pages.match(url.pathname);
     if (!cached) {
         try {
             return await Promise.race([network, timeout(NAV_TIMEOUT * 4)]);

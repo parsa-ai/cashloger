@@ -1,7 +1,7 @@
 // موتور همگام‌سازی آفلاین: هر تغییر اول روی دستگاه اعمال و در صف ذخیره می‌شود،
 // بعد هر وقت اینترنت بود به ترتیب به دیتابیس فرستاده می‌شود.
 
-import type { SupabaseClient } from "@supabase/supabase-js"
+import type { Session, SupabaseClient } from "@supabase/supabase-js"
 import { normalizeColor } from "@/lib/palette"
 import { Box, BoxEntry, Category, Goal, LogEntry, LogKind } from "@/lib/types"
 
@@ -255,58 +255,52 @@ function toResult(error: RemoteError | null, status: number): OpResult {
     return { ok: false, retry: false, message: error.message }
 }
 
-// unknown: نشست باید تازه شود ولی نشد (معمولاً بی‌اینترنتی)، پس معلوم نیست کاربر خارج شده
-export async function sessionState(supabase: SupabaseClient): Promise<"active" | "missing" | "unknown"> {
+export async function accountSession(supabase: SupabaseClient, userId: string): Promise<Session | null> {
     try {
-        const { data, error } = await supabase.auth.getSession()
-        if (data.session) return "active"
-        return error ? "unknown" : "missing"
+        const { data } = await supabase.auth.getSession()
+        return data.session?.user.id === userId ? data.session : null
     } catch {
-        return "unknown"
+        return null
     }
 }
 
-async function send(supabase: SupabaseClient, op: Op): Promise<{ error: RemoteError | null; status: number }> {
+async function send(supabase: SupabaseClient, userId: string, op: Op): Promise<{ error: RemoteError | null; status: number }> {
     switch (op.type) {
         case "tx.upsert": {
-            const { error, status } = await supabase.from("transactions").upsert(op.row, { onConflict: "id" })
+            const { error, status } = await supabase.from("transactions").upsert({ ...op.row, user_id: userId }, { onConflict: "id" })
             // اگر دسته‌اش در این فاصله (مثلاً از دستگاه دیگر) حذف شده بود، بدون دسته ذخیره کن
             if (error && op.row.category_id && (error.code === "42501" || error.code === "23503")) {
-                return supabase.from("transactions").upsert({ ...op.row, category_id: null }, { onConflict: "id" })
+                return supabase.from("transactions").upsert({ ...op.row, category_id: null, user_id: userId }, { onConflict: "id" })
             }
             // خرید/فروشش در این فاصله حذف شده؛ تراکنشش هم نباید بماند
             if (error && op.row.box_entry_id && error.code === "23503") return { error: null, status }
             return { error, status }
         }
         case "tx.delete":
-            return supabase.from("transactions").delete().eq("id", op.id)
+            return supabase.from("transactions").delete().eq("user_id", userId).eq("id", op.id)
         case "cat.upsert":
-            return supabase.from("categories").upsert(op.row, { onConflict: "id" })
+            return supabase.from("categories").upsert({ ...op.row, user_id: userId }, { onConflict: "id" })
         case "cat.delete":
-            return supabase.from("categories").delete().eq("id", op.id)
+            return supabase.from("categories").delete().eq("user_id", userId).eq("id", op.id)
         case "goal.upsert":
-            return supabase.from("goals").upsert(op.row, { onConflict: "id" })
+            return supabase.from("goals").upsert({ ...op.row, user_id: userId }, { onConflict: "id" })
         case "goal.delete":
-            return supabase.from("goals").delete().eq("id", op.id)
+            return supabase.from("goals").delete().eq("user_id", userId).eq("id", op.id)
         case "box.upsert":
-            return supabase.from("boxes").upsert(op.row, { onConflict: "id" })
+            return supabase.from("boxes").upsert({ ...op.row, user_id: userId }, { onConflict: "id" })
         case "box.delete":
-            return supabase.from("boxes").delete().eq("id", op.id)
+            return supabase.from("boxes").delete().eq("user_id", userId).eq("id", op.id)
         case "boxtx.upsert":
-            return supabase.from("box_entries").upsert(op.row, { onConflict: "id" })
+            return supabase.from("box_entries").upsert({ ...op.row, user_id: userId }, { onConflict: "id" })
         case "boxtx.delete":
-            return supabase.from("box_entries").delete().eq("id", op.id)
+            return supabase.from("box_entries").delete().eq("user_id", userId).eq("id", op.id)
     }
 }
 
-export async function runOp(supabase: SupabaseClient, op: Op): Promise<OpResult> {
+export async function runOp(supabase: SupabaseClient, userId: string, op: Op): Promise<OpResult> {
     try {
-        const { error, status } = await send(supabase, op)
+        const { error, status } = await send(supabase, userId, op)
         if (!error) return { ok: true }
-        // بدون نشست، دیتابیس هر نوشتنی را با 42501 رد می‌کند؛ این ایراد داده نیست و بعد از ورود دوباره فرستاده می‌شود
-        if (error.code === "42501" && (await sessionState(supabase)) !== "active") {
-            return { ok: false, retry: true, network: false }
-        }
         if (op.type === "cat.upsert" && error.code === "23505") {
             return { ok: false, retry: false, message: `دسته‌بندی «${op.row.label}» از قبل وجود دارد` }
         }
@@ -317,16 +311,31 @@ export async function runOp(supabase: SupabaseClient, op: Op): Promise<OpResult>
     }
 }
 
+// PostgREST caps the number of rows in a response. Read every page before
+// replacing the local snapshot; an error on any page leaves it intact.
+async function fetchRows(supabase: SupabaseClient, userId: string, table: string, columns: string, orderBy: string[]) {
+    const data: unknown[] = []
+    for (;;) {
+        let query = supabase.from(table).select(columns).eq("user_id", userId)
+        for (const column of orderBy) query = query.order(column)
+        const { data: page, error, status } = await query.order("id").range(data.length, data.length + 499)
+        if (error || !page) return { data: null, error, status }
+        if (page.length === 0) return { data, error: null, status }
+        data.push(...page)
+    }
+}
+
 export async function fetchRemote(
-    supabase: SupabaseClient
+    supabase: SupabaseClient,
+    userId: string
 ): Promise<{ ok: true; data: LocalData } | { ok: false; network: boolean; message: string }> {
     try {
         const [categoriesRes, transactionsRes, goalsRes, boxesRes, boxEntriesRes] = await Promise.all([
-            supabase.from("categories").select(CATEGORY_COLUMNS).order("created_at"),
-            supabase.from("transactions").select(TRANSACTION_COLUMNS).order("occurred_at"),
-            supabase.from("goals").select(GOAL_COLUMNS).order("created_at"),
-            supabase.from("boxes").select(BOX_COLUMNS).order("created_at"),
-            supabase.from("box_entries").select(BOX_ENTRY_COLUMNS).order("occurred_at").order("created_at"),
+            fetchRows(supabase, userId, "categories", CATEGORY_COLUMNS, ["created_at"]),
+            fetchRows(supabase, userId, "transactions", TRANSACTION_COLUMNS, ["occurred_at"]),
+            fetchRows(supabase, userId, "goals", GOAL_COLUMNS, ["created_at"]),
+            fetchRows(supabase, userId, "boxes", BOX_COLUMNS, ["created_at"]),
+            fetchRows(supabase, userId, "box_entries", BOX_ENTRY_COLUMNS, ["occurred_at", "created_at"]),
         ])
         const failed = [categoriesRes, transactionsRes, goalsRes, boxesRes, boxEntriesRes].find((r) => r.error)
         if (failed?.error) {

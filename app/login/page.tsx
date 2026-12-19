@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { AtSign, Check, Loader2, Mail, X } from 'lucide-react'
 import { happy } from 'blobatar/expression'
 
@@ -46,9 +46,9 @@ function GoogleIcon() {
 }
 
 export default function LoginPage() {
-  const router = useRouter()
   const searchParams = useSearchParams()
-  const redirectTo = searchParams.get('redirectTo') || '/'
+  const requestedPath = searchParams.get('redirectTo') || '/'
+  const redirectTo = requestedPath.startsWith('/') && !requestedPath.startsWith('//') && !requestedPath.includes('\\') ? requestedPath : '/'
 
   const [mode, setMode] = useState<Mode>('login')
   const [identifier, setIdentifier] = useState('')
@@ -120,8 +120,7 @@ export default function LoginPage() {
       return
     }
     haptic([10, 40, 10])
-    router.push(redirectTo)
-    router.refresh()
+    window.location.replace(redirectTo)
   }
 
   const handleSignUp = async () => {
@@ -144,8 +143,7 @@ export default function LoginPage() {
     haptic([10, 40, 10])
     // اگر تأیید ایمیل خاموش باشد، همین الان وارد شده‌ایم
     if (data.session) {
-      router.push(redirectTo)
-      router.refresh()
+      window.location.replace(redirectTo)
       return
     }
     setMode('sent')

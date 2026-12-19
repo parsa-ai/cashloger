@@ -224,7 +224,7 @@ export function ReminderSettings() {
     useEffect(() => {
         if (!userId) return
         let cancelled = false
-        loadReminderTimes()
+        loadReminderTimes(userId)
             .then((t) => !cancelled && setTimes(t ?? []))
             .catch(() => !cancelled && setTimes([]))
         // eslint-disable-next-line react-hooks/set-state-in-effect -- وضعیت اجازه فقط سمت کاربر معلوم است

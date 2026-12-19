@@ -84,8 +84,8 @@ export async function disablePush() {
     await subscription.unsubscribe().catch(() => {})
 }
 
-export async function loadReminderTimes(): Promise<number[] | null> {
-    const { data, error } = await createClient().from("reminder_settings").select("times").maybeSingle()
+export async function loadReminderTimes(userId: string): Promise<number[] | null> {
+    const { data, error } = await createClient().from("reminder_settings").select("times").eq("user_id", userId).maybeSingle()
     if (error) throw error
     return data ? (data.times as number[]) : null
 }

@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/client";
+import { createClient, createSessionClient } from "@/lib/supabase/client";
 import { suggestColor } from "@/lib/palette";
 import {
   applyOp,
@@ -12,12 +12,13 @@ import {
   runOp,
   sameData,
   saveSnapshot,
-  sessionState,
+  accountSession,
 } from "@/lib/sync";
 import { formatIn, getUnit, roundQty } from "@/lib/boxes";
 import { Box, BoxEntry, Category, Goal, LogEntry, LogKind, YearlyLog } from "@/lib/types";
 import { getPersianYearMonth } from "@/lib/utils";
-import { toast } from "@/store/useToastStore";
+import { toast, useToastStore } from "@/store/useToastStore";
+import { useUiStore } from "@/store/useUiStore";
 import { create } from "zustand";
 
 interface LogStore {
@@ -116,6 +117,7 @@ const emptyState = {
 
 export const useLogStore = create<LogStore>()((set, get) => {
   const supabase = createClient();
+  let generation = 0;
 
   const setData = (data: LocalData) =>
     set({
@@ -134,7 +136,8 @@ export const useLogStore = create<LogStore>()((set, get) => {
 
   // تغییر محلی + صف برای ارسال به سرور
   const commit = (op: Op) => {
-    const { entries, categories, goals, boxes, boxEntries, queue } = get();
+    const { userId, entries, categories, goals, boxes, boxEntries, queue } = get();
+    if (!userId) return;
     setData(applyOp({ entries, categories, goals, boxes, boxEntries }, op));
     set({ queue: enqueue(queue, op) });
     persist();
@@ -183,29 +186,41 @@ export const useLogStore = create<LogStore>()((set, get) => {
         return;
       }
 
+      generation++;
+      sessionWarned = false;
+      useToastStore.setState({ toasts: [] });
+      useUiStore.setState(useUiStore.getInitialState());
       const snapshot = loadSnapshot(userId);
+      const entries = snapshot?.entries ?? [];
       set({
         ...emptyState,
         userId,
+        entries,
+        logs: groupByMonth(entries),
+        categories: snapshot?.categories ?? [],
+        goals: snapshot?.goals ?? [],
+        boxes: snapshot?.boxes ?? [],
+        boxEntries: snapshot?.boxEntries ?? [],
         queue: snapshot?.queue ?? [],
         lastSyncedAt: snapshot?.lastSyncedAt ?? null,
         isLoading: !snapshot,
       });
-      setData(snapshot ?? { entries: [], categories: [], goals: [], boxes: [], boxEntries: [] });
       void get().sync();
     },
 
     sync: async () => {
       const userId = get().userId;
       if (!userId || get().isSyncing) return;
+      const syncGeneration = generation;
+      const isCurrent = () => generation === syncGeneration && get().userId === userId;
       set({ isSyncing: true });
 
       try {
         // بدون نشست، نوشتن رد می‌شود و خواندن لیست خالی برمی‌گرداند که داده‌های محلی را پاک می‌کند؛
         // صف دست‌نخورده می‌ماند تا کاربر دوباره وارد شود
-        const session = await sessionState(supabase);
-        if (get().userId !== userId) return;
-        if (session === "missing") {
+        const session = await accountSession(supabase, userId);
+        if (!isCurrent()) return;
+        if (!session) {
           if (get().queue.length > 0 && !sessionWarned) {
             sessionWarned = true;
             toast("برای ارسال تغییرات، دوباره وارد حسابت شو", "error");
@@ -213,12 +228,13 @@ export const useLogStore = create<LogStore>()((set, get) => {
           return;
         }
         sessionWarned = false;
+        const accountClient = createSessionClient(session);
 
         // ۱) ارسال صف به ترتیب
         while (get().queue.length > 0) {
           const op = get().queue[0];
-          const result = await runOp(supabase, op);
-          if (get().userId !== userId) return;
+          const result = await runOp(accountClient, userId, op);
+          if (!isCurrent()) return;
 
           // در صف می‌ماند؛ DataLoader بعداً دوباره تلاش می‌کند
           if (!result.ok && result.retry) {
@@ -233,8 +249,8 @@ export const useLogStore = create<LogStore>()((set, get) => {
         }
 
         // ۲) دریافت آخرین نسخه از سرور و بازپخش تغییراتی که در این فاصله در صف آمده‌اند
-        const remote = await fetchRemote(supabase);
-        if (get().userId !== userId) return;
+        const remote = await fetchRemote(accountClient, userId);
+        if (!isCurrent()) return;
 
         if (!remote.ok) {
           if (remote.network) set({ isOnline: false });
@@ -248,11 +264,11 @@ export const useLogStore = create<LogStore>()((set, get) => {
         set({ isOnline: true, lastSyncedAt: Date.now() });
         persist();
       } finally {
-        if (get().userId === userId) set({ isSyncing: false, isLoading: false });
+        if (isCurrent()) set({ isSyncing: false, isLoading: false });
       }
 
       // اگر حین ارسال، تغییر جدیدی در صف آمد دوباره بفرست
-      if (get().queue.length > 0 && get().isOnline) void get().sync();
+      if (isCurrent() && get().queue.length > 0 && get().isOnline) void get().sync();
     },
 
     setOnline: (online) => {
@@ -263,6 +279,10 @@ export const useLogStore = create<LogStore>()((set, get) => {
     reset: (clearLocal = false) => {
       const userId = get().userId;
       if (clearLocal && userId) clearSnapshot(userId);
+      generation++;
+      sessionWarned = false;
+      useToastStore.setState({ toasts: [] });
+      useUiStore.setState(useUiStore.getInitialState());
       set({ ...emptyState });
     },
 
