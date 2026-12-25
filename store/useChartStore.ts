@@ -36,7 +36,7 @@ interface LogStore {
   isSyncing: boolean;
   lastSyncedAt: number | null;
 
-  init: (userId: string) => void;
+  init: (userId: string, online: boolean) => void;
   sync: () => Promise<void>;
   setOnline: (online: boolean) => void;
   // signOut: داده‌های محلی این کاربر هم پاک شود
@@ -141,7 +141,7 @@ export const useLogStore = create<LogStore>()((set, get) => {
     setData(applyOp({ entries, categories, goals, boxes, boxEntries }, op));
     set({ queue: enqueue(queue, op) });
     persist();
-    void get().sync();
+    if (get().isOnline) void get().sync();
   };
 
   const newOpId = () => crypto.randomUUID();
@@ -180,9 +180,9 @@ export const useLogStore = create<LogStore>()((set, get) => {
     // تا init اجرا نشده اسکلت نشان داده شود (همان چیزی که سرور رندر می‌کند)، نه حالت خالی
     isLoading: true,
 
-    init: (userId) => {
+    init: (userId, online) => {
       if (get().userId === userId) {
-        void get().sync();
+        get().setOnline(online);
         return;
       }
 
@@ -203,14 +203,15 @@ export const useLogStore = create<LogStore>()((set, get) => {
         boxEntries: snapshot?.boxEntries ?? [],
         queue: snapshot?.queue ?? [],
         lastSyncedAt: snapshot?.lastSyncedAt ?? null,
-        isLoading: !snapshot,
+        isOnline: online,
+        isLoading: online && !snapshot,
       });
-      void get().sync();
+      if (online) void get().sync();
     },
 
     sync: async () => {
-      const userId = get().userId;
-      if (!userId || get().isSyncing) return;
+      const { userId, isSyncing } = get();
+      if (!userId || isSyncing || !navigator.onLine) return;
       const syncGeneration = generation;
       const isCurrent = () => generation === syncGeneration && get().userId === userId;
       set({ isSyncing: true });
@@ -261,7 +262,7 @@ export const useLogStore = create<LogStore>()((set, get) => {
         const next = get().queue.reduce(applyOp, remote.data);
         const { entries, categories, goals, boxes, boxEntries } = get();
         if (!sameData(next, { entries, categories, goals, boxes, boxEntries })) setData(next);
-        set({ isOnline: true, lastSyncedAt: Date.now() });
+        set({ isOnline: navigator.onLine, lastSyncedAt: Date.now() });
         persist();
       } finally {
         if (isCurrent()) set({ isSyncing: false, isLoading: false });

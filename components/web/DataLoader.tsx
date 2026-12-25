@@ -1,69 +1,99 @@
-﻿"use client"
+"use client"
 
 import { useEffect, useState } from "react"
-import type { Session } from "@supabase/supabase-js"
+import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js"
 import { Loader2 } from "lucide-react"
 
 import { ProfileProvider } from "@/components/web/ProfileProvider"
-import { createClient, createSessionClient } from "@/lib/supabase/client"
+import { createClient, createSessionClient, readOfflineAccount } from "@/lib/supabase/client"
+import { loadSnapshot } from "@/lib/sync"
 import { useLogStore } from "@/store/useChartStore"
 
-// The cached app shell is shared. Only the current browser session can open
-// an account's snapshot, and an account change unmounts all private views.
+type Account = { id: string; email: string | null }
+
+// The cached app shell is shared. Only the current browser account can open
+// its saved snapshot, and an account change unmounts all private views.
 function DataLoader({ children }: { children: React.ReactNode }) {
     const [session, setSession] = useState<Session | null>(null)
-    const [ready, setReady] = useState(false)
+    const [account, setAccount] = useState<Account | null>()
     const [profile, setProfile] = useState<{ userId: string; username: string | null } | null>(null)
     const storeUserId = useLogStore((s) => s.userId)
-    const userId = session?.user.id ?? null
+    const userId = account?.id
 
     useEffect(() => {
         const supabase = createClient()
         let cancelled = false
         let revision = 0
+        let sessionResolved = false
+        let refreshing = false
+
+        const openAccount = (next: Account | null, online: boolean, clearPrevious = false) => {
+            const store = useLogStore.getState()
+            if (store.userId && store.userId !== next?.id) store.reset(clearPrevious && store.queue.length === 0)
+            if (next) store.init(next.id, online)
+            setAccount(next)
+        }
 
         const updateSession = (next: Session | null) => {
             if (cancelled) return
             revision++
-            const store = useLogStore.getState()
-            if (store.userId && store.userId !== next?.user.id) {
-                // Preserve pending offline changes if a session expires unexpectedly.
-                // An explicit sign-out removes the snapshot after confirmation.
-                store.reset(store.queue.length === 0)
-            }
+            sessionResolved = true
             setSession(next)
-            setReady(true)
+            openAccount(next && { id: next.user.id, email: next.user.email ?? null }, navigator.onLine, true)
             if (!next && navigator.onLine) window.location.replace("/login")
         }
 
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => {
-            updateSession(next)
+        const restoreOffline = async () => {
+            const started = revision
+            const saved = await readOfflineAccount()
+            if (cancelled || started !== revision) return
+
+            const currentId = useLogStore.getState().userId
+            setSession(null)
+            openAccount(saved && (saved.id === currentId || loadSnapshot(saved.id)) ? saved : null, false)
+        }
+
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((event, next) => {
+            // INITIAL_SESSION can report null when a refresh fails on the network.
+            if (next || event === "SIGNED_OUT") updateSession(next)
         })
 
         const refreshSession = async () => {
+            if (refreshing) return
+            if (!navigator.onLine) {
+                await restoreOffline()
+                return
+            }
+            refreshing = true
             const started = revision
             try {
                 const { data, error } = await supabase.auth.getSession()
-                if (cancelled || started !== revision || error) return
-                updateSession(data.session)
-                return data.session
+                if (cancelled || started !== revision) return
+                if (isAuthRetryableFetchError(error)) await restoreOffline()
+                else updateSession(data.session)
             } catch {
-                // Keep the current account available if the network is down.
+                if (!cancelled && started === revision) await restoreOffline()
+            } finally {
+                refreshing = false
             }
         }
+
+        // A stalled connection can still report navigator.onLine as true.
+        const startupTimeout = setTimeout(() => {
+            if (!sessionResolved) void restoreOffline()
+        }, 2000)
+        void refreshSession()
+
         const onVisible = () => {
-            if (document.visibilityState !== "visible") return
-            void refreshSession().then(() => useLogStore.getState().sync())
+            if (document.visibilityState === "visible") void refreshSession()
         }
-        const onOnline = () => {
-            void refreshSession().then(() => useLogStore.getState().setOnline(true))
-        }
+        const onOnline = () => { void refreshSession() }
         const onOffline = () => useLogStore.getState().setOnline(false)
         const timer = setInterval(() => {
-            void refreshSession().then(() => {
-                const store = useLogStore.getState()
-                if (store.queue.length > 0) void store.sync()
-            })
+            const store = useLogStore.getState()
+            if (navigator.onLine && (!sessionResolved || !store.isOnline || store.queue.length > 0)) {
+                void refreshSession()
+            }
         }, 30_000)
 
         window.addEventListener("focus", onVisible)
@@ -74,6 +104,7 @@ function DataLoader({ children }: { children: React.ReactNode }) {
         return () => {
             cancelled = true
             subscription.unsubscribe()
+            clearTimeout(startupTimeout)
             clearInterval(timer)
             window.removeEventListener("focus", onVisible)
             window.removeEventListener("pageshow", onVisible)
@@ -84,14 +115,7 @@ function DataLoader({ children }: { children: React.ReactNode }) {
     }, [])
 
     useEffect(() => {
-        if (!userId) return
-        const store = useLogStore.getState()
-        store.init(userId)
-        if (!navigator.onLine) store.setOnline(false)
-    }, [userId])
-
-    useEffect(() => {
-        if (!session) return
+        if (!session || !navigator.onLine) return
         let cancelled = false
         const id = session.user.id
         void createSessionClient(session).from("profiles").select("username").eq("id", id).maybeSingle()
@@ -101,18 +125,18 @@ function DataLoader({ children }: { children: React.ReactNode }) {
         return () => { cancelled = true }
     }, [session])
 
-    if (!session || storeUserId !== userId) {
+    if (!account || storeUserId !== userId) {
         return (
             <div className="grid min-h-dvh place-content-center text-center text-muted-foreground" role="status">
-                {!ready || session ? <Loader2 className="mx-auto size-6 animate-spin" /> : (
-                    <button className="text-primary" onClick={() => window.location.reload()}>برای ورود دوباره تلاش کن</button>
+                {account === undefined || account ? <Loader2 className="mx-auto size-6 animate-spin" /> : (
+                    <button className="text-primary" onClick={() => window.location.reload()}>به اینترنت وصل شو و دوباره تلاش کن</button>
                 )}
             </div>
         )
     }
 
     return (
-        <ProfileProvider key={userId} username={profile?.userId === userId ? profile.username : null} email={session.user.email ?? null}>
+        <ProfileProvider key={userId} username={profile?.userId === userId ? profile.username : null} email={account.email}>
             {children}
         </ProfileProvider>
     )
