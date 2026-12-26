@@ -1,0 +1,54 @@
+.blob {
+  z-index: 1;
+}
+
+.smile {
+  position: absolute;
+  top: 54%;
+  left: 51%;
+  width: 11px;
+  height: 5px;
+  transform: translateX(-50%) rotate(-5deg);
+  border-bottom: 1.5px solid #170c0a;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+
+.banknote {
+  transform: translate(-50%, -50%) rotate(var(--angle)) translateX(46px) rotate(calc(0deg - var(--angle))) rotate(14deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .blob {
+    transform-origin: center bottom;
+    animation: load-blob 1s ease-in-out infinite;
+  }
+
+  .banknote {
+    animation: collect-cash 1s linear infinite;
+  }
+}
+
+@keyframes load-blob {
+  0%, 62%, 100% { transform: translateY(0) scale(1); }
+  80% { transform: translateY(2px) scale(1.04, 0.95); }
+  92% { transform: translateY(-2px) scale(0.99, 1.02); }
+}
+
+@keyframes collect-cash {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateX(46px) rotate(calc(0deg - var(--angle))) rotate(14deg) scale(0.84);
+  }
+
+  14% { opacity: 1; }
+
+  62% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(calc(var(--angle) + 230deg)) translateX(46px) rotate(calc(-230deg - var(--angle))) rotate(-12deg) scale(1);
+  }
+
+  90%, 100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(calc(var(--angle) + 360deg)) translateX(0) rotate(calc(-360deg - var(--angle))) rotate(20deg) scale(0.18);
+  }
+}

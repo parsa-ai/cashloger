@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp } from "lucide-react"
 
 import { Dialog, DialogBody, DialogContent, DialogNav } from "@/components/ui/dialog"
 import { AnimatedNumber } from "@/components/web/AnimatedNumber"
+import { AppLoading } from "@/components/web/AppLoading"
 import { buildChartItems, CategoryBreakdown, SpendingChart } from "@/components/web/Chart"
 import { CategoryAvatar } from "@/components/web/Avatars"
 import { Group, Row } from "@/components/web/Group"
@@ -165,16 +166,6 @@ function Budgets({ entries, categories }: { entries: LogEntry[]; categories: Cat
     )
 }
 
-function HomeSkeleton() {
-    return (
-        <div className="space-y-6 pt-2">
-            <div className="h-44 animate-pulse rounded-xl bg-card" />
-            <div className="h-11 animate-pulse rounded-full bg-fill" />
-            <div className="h-80 animate-pulse rounded-xl bg-card" />
-        </div>
-    )
-}
-
 export function HomeView() {
     const kind = useUiStore((s) => s.addKind)
     const setKind = useUiStore((s) => s.setAddKind)
@@ -205,7 +196,7 @@ export function HomeView() {
         [entries, categories, kind, boxByEntry]
     )
 
-    if (isLoading) return <HomeSkeleton />
+    if (isLoading) return <AppLoading className="min-h-64" />
 
     return (
         <div className="space-y-6 pt-2">

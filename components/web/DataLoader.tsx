@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js"
-import { Loader2 } from "lucide-react"
 
+import { AppLoading } from "@/components/web/AppLoading"
 import { ProfileProvider } from "@/components/web/ProfileProvider"
 import { createClient, createSessionClient, readOfflineAccount } from "@/lib/supabase/client"
 import { consumeGuestSignIn, GUEST_ID, GUEST_SIGN_IN_PARAM, loadSnapshot } from "@/lib/sync"
@@ -137,11 +137,7 @@ function DataLoader({ children }: { children: React.ReactNode }) {
     }, [session])
 
     if (userId === undefined || storeUserId !== userId) {
-        return (
-            <div className="grid min-h-dvh place-content-center text-center text-muted-foreground" role="status">
-                <Loader2 className="mx-auto size-6 animate-spin" />
-            </div>
-        )
+        return <AppLoading className="min-h-dvh" />
     }
 
     return (

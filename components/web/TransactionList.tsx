@@ -6,6 +6,7 @@ import { sad, surprised } from "blobatar/expression"
 
 import { ExportButton } from "@/components/web/ExportSheet"
 import { Button } from "@/components/ui/button"
+import { AppLoading } from "@/components/web/AppLoading"
 import { EmptyState } from "@/components/web/EmptyState"
 import { Group } from "@/components/web/Group"
 import { SegmentedControl } from "@/components/web/SegmentedControl"
@@ -142,7 +143,7 @@ export function TransactionList() {
                 />
             </div>
 
-            {isLoading && <div className="h-64 animate-pulse rounded-xl bg-card" />}
+            {isLoading && <AppLoading className="min-h-64" />}
 
             {!isLoading && days.length === 0 && (
                 query.trim() ? (
