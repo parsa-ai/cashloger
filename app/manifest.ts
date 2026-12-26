@@ -25,7 +25,7 @@ export default function manifest(): MetadataRoute.Manifest {
         type: 'image/png',
         purpose: 'any',
       },
-      // اندروید آیکون را به شکل خودش می‌بُرد؛ این نسخه تمام‌صفحه است و رسید داخل ناحیهٔ امن
+      // اندروید آیکون را به شکل خودش می‌بُرد؛ بلاب‌ها داخل ناحیهٔ امن هستند
       {
         src: '/maskable-512x512.png',
         sizes: '512x512',

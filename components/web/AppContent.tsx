@@ -28,7 +28,7 @@ function AppFrame({ children }: { children: React.ReactNode }) {
                         <AppViews>{children}</AppViews>
                     </SwipeNav>
                 )}
-                {pathname !=="/" && pathname !=="/logs"  && (
+                {pathname !== "/" && pathname !== "/logs" && pathname !== "/login" && (
                     <div className="mt-4">
                         <PageInfoButton key={pathname} guide={PAGE_GUIDES[pathname]} />
                     </div>
