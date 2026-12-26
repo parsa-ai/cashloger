@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button'
 import { PasswordField } from '@/components/ui/password-field'
 import { UserBlob } from '@/components/web/Avatars'
 import { Group } from '@/components/web/Group'
-import { PAGE_GUIDES, PageInfoButton } from '@/components/web/PageInfo'
 import { cleanUsername, useUsernameAvailability } from '@/hooks/useUsernameAvailability'
 import { safeReturnPath } from '@/lib/nav'
 import { createClient } from '@/lib/supabase/client'
@@ -41,6 +40,21 @@ function GoogleIcon() {
       <path fill="#FBBC05" d="M5.28 14.28a7.2 7.2 0 0 1 0-4.56V6.61H1.27a12 12 0 0 0 0 10.78l4.01-3.11Z" />
       <path fill="#EA4335" d="M12 4.77c1.76 0 3.34.6 4.59 1.8l3.44-3.44A11.97 11.97 0 0 0 12 0 12 12 0 0 0 1.27 6.61l4.01 3.11C6.22 6.88 8.87 4.77 12 4.77Z" />
     </svg>
+  )
+}
+
+function LoginLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="flex min-h-dvh flex-col items-center px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
+      <div className="flex w-full max-w-sm justify-end">
+        <Button asChild variant="ghost" className="px-3 text-[13px] font-medium text-muted-foreground hover:text-foreground">
+          <Link href="/" prefetch={false} aria-label="ادامه به‌عنوان مهمان">ادامه با مهمان</Link>
+        </Button>
+      </div>
+      <div className="flex w-full flex-1 items-center justify-center py-4 sm:py-8">
+        {children}
+      </div>
+    </main>
   )
 }
 
@@ -181,12 +195,10 @@ export default function LoginPage() {
       {message.text}
     </span>
   )
-  const help = <PageInfoButton guide={PAGE_GUIDES['/login']} />
-
   // بعد از ثبت‌نام: منتظر تأیید ایمیل
   if (mode === 'sent') {
     return (
-      <div className="safe-top flex min-h-dvh flex-col items-center justify-center px-4 py-10">
+      <LoginLayout>
         <div className="flex w-full max-w-sm animate-fade-in flex-col items-center text-center">
           <UserBlob name={username || MASCOT} size={96} expression={happy} />
           <h1 className="mt-5 text-[24px] font-bold">ایمیلت رو چک کن</h1>
@@ -204,20 +216,16 @@ export default function LoginPage() {
             <Button size="lg" variant="plain" onClick={() => switchMode('login')}>
               برگشت به ورود
             </Button>
-            <Button asChild size="lg" variant="plain">
-              <Link href="/" prefetch={false}>ادامه بدون ورود</Link>
-            </Button>
           </div>
-          {help}
         </div>
-      </div>
+      </LoginLayout>
     )
   }
 
   const isSignUp = mode === 'signup'
 
   return (
-    <div className="safe-top flex min-h-dvh flex-col items-center justify-center px-4 py-8">
+    <LoginLayout>
       <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-5">
         <PasswordField
           name={MASCOT}
@@ -351,14 +359,7 @@ export default function LoginPage() {
             </Button>
           )}
         </div>
-
-
-
-        <Link href="/" prefetch={false} className="block rounded-lg px-4 py-2 text-center text-sm font-medium text-primary">
-          ادامه بدون ورود
-        </Link>
-        {help}
       </form>
-    </div>
+    </LoginLayout>
   )
 }
