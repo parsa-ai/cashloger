@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { PasswordField } from '@/components/ui/password-field'
 import { UserBlob } from '@/components/web/Avatars'
 import { Group } from '@/components/web/Group'
+import { PAGE_GUIDES, PageInfoButton } from '@/components/web/PageInfo'
 import { cleanUsername, useUsernameAvailability } from '@/hooks/useUsernameAvailability'
 import { safeReturnPath } from '@/lib/nav'
 import { createClient } from '@/lib/supabase/client'
@@ -180,6 +181,7 @@ export default function LoginPage() {
       {message.text}
     </span>
   )
+  const help = <PageInfoButton guide={PAGE_GUIDES['/login']} />
 
   // بعد از ثبت‌نام: منتظر تأیید ایمیل
   if (mode === 'sent') {
@@ -206,6 +208,7 @@ export default function LoginPage() {
               <Link href="/" prefetch={false}>ادامه بدون ورود</Link>
             </Button>
           </div>
+          {help}
         </div>
       </div>
     )
@@ -354,6 +357,7 @@ export default function LoginPage() {
         <Link href="/" prefetch={false} className="block rounded-lg px-4 py-2 text-center text-sm font-medium text-primary">
           ادامه بدون ورود
         </Link>
+        {help}
       </form>
     </div>
   )

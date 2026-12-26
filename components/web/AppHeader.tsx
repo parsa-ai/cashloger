@@ -8,6 +8,7 @@ import { sleepy } from "blobatar/expression"
 
 import { UserBlob } from "@/components/web/Avatars"
 import { NavLink } from "@/components/web/NavLink"
+import { PAGE_GUIDES } from "@/components/web/PageInfo"
 import { useBlobName, useProfile } from "@/components/web/ProfileProvider"
 import { navigate, tabIndex, TOOLS_PATH } from "@/lib/nav"
 import { cn, formatMonthTitle, haptic, isSamePersianMonth, shiftPersianMonth } from "@/lib/utils"
@@ -20,14 +21,6 @@ const PARENTS: Record<string, string> = {
     "/categories": TOOLS_PATH,
     "/goals": TOOLS_PATH,
     "/boxes": TOOLS_PATH,
-}
-
-const TITLES: Record<string, string> = {
-    "/user": "پروفایل",
-    "/categories": "دسته‌بندی‌ها",
-    "/goals": "اهداف پس‌انداز",
-    "/boxes": "صندوق‌ها",
-    [TOOLS_PATH]: "امکانات",
 }
 
 // «در حال ارسال» فقط اگر بیش از یک لحظه طول بکشد، تا با هر ثبت چشمک نزند
@@ -102,8 +95,8 @@ function MonthPicker() {
     }
 
     return (
-        <div className="glass pointer-events-auto flex h-11 items-center justify-self-end rounded-full px-1">
-            <button type="button" onClick={() => go(-1)} aria-label="ماه قبل" className="press grid size-9 place-items-center text-primary">
+        <div className="glass pointer-events-auto flex h-11 max-w-full min-w-0 items-center justify-self-end rounded-full px-1">
+            <button type="button" onClick={() => go(-1)} aria-label="ماه قبل" className="press grid h-9 w-8 shrink-0 place-items-center text-primary min-[375px]:w-9">
                 <ChevronRight className="size-5" />
             </button>
             <button
@@ -115,11 +108,11 @@ function MonthPicker() {
                 }}
                 aria-label={isCurrent ? undefined : "برگشت به این ماه"}
                 className={cn(
-                    "press h-8 min-w-[72px] rounded-full px-2 text-[14px] font-semibold whitespace-nowrap transition-colors duration-200",
+                    "press h-8 min-w-0 rounded-full px-2 text-[14px] font-semibold transition-colors duration-200 sm:min-w-[72px]",
                     !isCurrent && "bg-tint text-primary"
                 )}
             >
-                <span key={date.toDateString()} className="inline-block animate-fade-in">
+                <span key={date.toDateString()} className="block animate-fade-in truncate">
                     {formatMonthTitle(date)}
                 </span>
             </button>
@@ -128,7 +121,7 @@ function MonthPicker() {
                 onClick={() => go(1)}
                 disabled={isCurrent}
                 aria-label="ماه بعد"
-                className="press grid size-9 place-items-center text-primary transition-opacity disabled:opacity-25"
+                className="press grid h-9 w-8 shrink-0 place-items-center text-primary transition-opacity disabled:opacity-25 min-[375px]:w-9"
             >
                 <ChevronLeft className="size-5" />
             </button>
@@ -163,7 +156,7 @@ export function AppHeader() {
     const pathname = usePathname()
     const { isGuest } = useProfile()
     const isTab = tabIndex(pathname) !== -1
-    const title = TITLES[pathname]
+    const guide = PAGE_GUIDES[pathname]
     const showMonth = pathname === "/" || pathname === "/logs"
 
     useEffect(() => {
@@ -189,17 +182,18 @@ export function AppHeader() {
                         ) : <ProfileChip />
                     ) : <BackButton pathname={pathname} />}
 
-                    {title ? (
+                    {showMonth ? (
+                        <>
+                            <h1 className="sr-only">{guide.title}</h1>
+                            <MonthPicker />
+                        </>
+                    ) : (
                         <div className="glass pointer-events-auto flex h-11 min-w-0 items-center justify-center rounded-full px-5">
                             <h1 key={pathname} className="animate-fade-in truncate text-[16px] font-bold">
-                                {title}
+                                {guide.title}
                             </h1>
                         </div>
-                    ) : (
-                        <h1 className="sr-only">کش لاگر</h1>
                     )}
-
-                    {showMonth ? <MonthPicker /> : <span />}
                 </div>
             </header>
         </>

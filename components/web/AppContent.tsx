@@ -7,6 +7,7 @@ import { AppViews } from "@/components/web/AppViews"
 import DataLoader from "@/components/web/DataLoader"
 import { GuestWelcome } from "@/components/web/GuestWelcome"
 import { Onboarding } from "@/components/web/Onboarding"
+import { PAGE_GUIDES, PageInfoButton } from "@/components/web/PageInfo"
 import { useProfile } from "@/components/web/ProfileProvider"
 import { ReminderBridge } from "@/components/web/Reminders"
 import { SwipeNav } from "@/components/web/SwipeNav"
@@ -26,6 +27,11 @@ function AppFrame({ children }: { children: React.ReactNode }) {
                     <SwipeNav>
                         <AppViews>{children}</AppViews>
                     </SwipeNav>
+                )}
+                {pathname !=="/" && pathname !=="/logs"  && (
+                    <div className="mt-4">
+                        <PageInfoButton key={pathname} guide={PAGE_GUIDES[pathname]} />
+                    </div>
                 )}
             </main>
             <TabBar />
