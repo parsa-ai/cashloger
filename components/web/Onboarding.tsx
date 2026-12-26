@@ -20,12 +20,12 @@ import { toast } from "@/store/useToastStore"
 const keyOf = (c: BaseCategory) => `${c.kind}:${c.label}`
 
 // کاربر تازه‌وارد (بدون هیچ دسته و تراکنشی) دسته‌هایش را انتخاب می‌کند، بعد ساعت یادآوری را؛
-// اسلایدهای معرفی پیش از ورود در صفحهٔ /login دیده شده‌اند
 export function Onboarding() {
     const needed = useLogStore(
         (s) =>
             !!s.userId &&
             !s.isLoading &&
+            !s.guestImport &&
             s.lastSyncedAt !== null &&
             s.categories.length === 0 &&
             s.entries.length === 0 &&
@@ -36,7 +36,7 @@ export function Onboarding() {
     // بعد از ساختن دسته‌ها «needed» دیگر برقرار نیست؛ مرحلهٔ یادآوری مستقل از آن می‌ماند
     if (step === "reminders") return <ReminderStep onDone={() => setStep("done")} />
     if (!needed || step === "done") return null
-    return <OnboardingScreen onDone={() => setStep("reminders")} />
+    return <CategoryOnboarding onDone={() => setStep("reminders")} />
 }
 
 function ReminderStep({ onDone }: { onDone: () => void }) {
@@ -92,19 +92,17 @@ function ReminderStep({ onDone }: { onDone: () => void }) {
     )
 }
 
-function OnboardingScreen({ onDone }: { onDone: () => void }) {
+export function CategoryOnboarding({ onDone }: { onDone: () => void }) {
     const blobName = useBlobName()
     const addCategory = useLogStore((s) => s.addCategory)
     const [items, setItems] = useState(BASE_CATEGORIES)
     const [selected, setSelected] = useState<Set<string>>(new Set())
 
-    const count = selected.size
     // از هر نوع جدا حداقل MIN_ONBOARDING_CATEGORIES دسته لازم است
     const countOf = (kind: LogKind) => [...selected].filter((k) => k.startsWith(`${kind}:`)).length
     const missing = (kind: LogKind) => Math.max(0, MIN_ONBOARDING_CATEGORIES - countOf(kind))
-    const missingCost = missing("cost")
-    const missingIncome = missing("income")
-    const ready = missingCost === 0 && missingIncome === 0
+    const remaining = { cost: missing("cost"), income: missing("income") }
+    const ready = remaining.cost === 0 && remaining.income === 0
     const fa = (n: number) => n.toLocaleString("fa-IR")
 
     const toggle = (c: BaseCategory) => {
@@ -152,7 +150,7 @@ function OnboardingScreen({ onDone }: { onDone: () => void }) {
                         <UserBlob name={blobName} size={80} expression={happy} />
                         <h1 className="mt-4 text-[24px] font-bold">خوش اومدی!</h1>
                         <p className="mt-1.5 text-[15px] leading-6 text-muted-foreground">
-                            دسته‌هایی که به کارت میاد رو انتخاب کن؛ حداقل {fa(MIN_ONBOARDING_CATEGORIES)} هزینه و {fa(MIN_ONBOARDING_CATEGORIES)} درآمد.
+                            دسته‌هایی که به کارت میاد رو انتخاب کن.
                             <br />
                             بعداً هم می‌تونی عوضشون کنی.
                         </p>
@@ -160,12 +158,18 @@ function OnboardingScreen({ onDone }: { onDone: () => void }) {
 
                     {(["cost", "income"] as const).map((kind) => (
                         <section key={kind}>
-                            <h2 className="mb-2.5 flex justify-between px-1 text-[13px] font-medium text-muted-foreground">
-                                {kind === "cost" ? "هزینه‌ها" : "درآمدها"}
-                                <span className="num">
-                                    {fa(Math.min(countOf(kind), MIN_ONBOARDING_CATEGORIES))} از {fa(MIN_ONBOARDING_CATEGORIES)}
-                                </span>
-                            </h2>
+                            <div className="mb-2.5 flex items-center justify-between gap-2 px-1 text-[13px] text-muted-foreground">
+                                <h2 className="font-medium">{kind === "cost" ? "هزینه‌ها" : "درآمدها"}</h2>
+                                <p role="status" className="num flex items-center gap-1">
+                                    {remaining[kind] > 0 ? `حداقل ${fa(remaining[kind])} مورد دیگر انتخاب کنید.` : (
+                                        <>
+                                            <Check aria-hidden className="size-4 shrink-0 text-success" strokeWidth={2.5} />
+                                            <span className="sr-only">حداقل انتخاب‌ها کامل شد. </span>
+                                            می‌تونی بیشتر هم انتخاب کنی.
+                                        </>
+                                    )}
+                                </p>
+                            </div>
                             <div className="flex flex-wrap gap-2">
                                 {items
                                     .filter((c) => c.kind === kind)
@@ -202,14 +206,10 @@ function OnboardingScreen({ onDone }: { onDone: () => void }) {
             <div className="border-t border-separator bg-background px-4 pt-3 pb-[max(env(safe-area-inset-bottom),16px)]">
                 <div className="mx-auto max-w-md">
                     <Button size="lg" className="w-full" disabled={!ready} onClick={finish}>
-                        {ready
-                            ? `شروع با ${fa(count)} دسته`
-                            : `${[
-                                  missingCost && `${fa(missingCost)} هزینه`,
-                                  missingIncome && `${fa(missingIncome)} درآمد`,
-                              ]
-                                  .filter(Boolean)
-                                  .join(" و ")} دیگر انتخاب کن`}
+                        {ready ? "شروع" : `${[
+                            remaining.cost && `${fa(remaining.cost)} هزینه`,
+                            remaining.income && `${fa(remaining.income)} درآمد`,
+                        ].filter(Boolean).join(" و ")} دیگر انتخاب کن`}
                     </Button>
                 </div>
             </div>

@@ -5,7 +5,7 @@ import { useEffect } from "react"
 import { useMoneyUnitStore } from "@/store/useMoneyUnitStore"
 
 // صفحاتی که برای کار آفلاین از قبل کش می‌شوند
-const OFFLINE_PAGES = ["/", "/logs", "/user", "/categories", "/goals", "/boxes"]
+const OFFLINE_PAGES = ["/", "/logs", "/categories", "/goals", "/boxes"]
 
 // فایل‌هایی که با import() تنبل بار می‌شوند در HTML صفحه نیستند و سرویس‌ورکر از قبل کششان نمی‌کند؛
 // یک بار (وقتی صفحه زیر کنترل سرویس‌ورکر است) دانلودشان می‌کنیم تا آفلاین هم در دسترس باشند (مثلاً خروجی اکسل)
@@ -41,10 +41,9 @@ function AppShell({ children, signedIn }: { children: React.ReactNode; signedIn:
       .register("/sw.js", { scope: "/", updateViaCache: "none" })
       .then(async () => {
         const registration = await navigator.serviceWorker.ready
-        registration.active?.postMessage(
-          signedIn ? { type: "WARM_PAGES", urls: OFFLINE_PAGES } : { type: "CLEAR_PAGES" }
-        )
-        if (signedIn) warmLazyChunks()
+        registration.active?.postMessage({ type: "WARM_PAGES", urls: signedIn ? [...OFFLINE_PAGES, "/user"] : OFFLINE_PAGES })
+        if (!signedIn) registration.active?.postMessage({ type: "CLEAR_ACCOUNT_PAGE" })
+        warmLazyChunks()
       })
       .catch((error) => {
         console.error("Service Worker registration failed:", error)

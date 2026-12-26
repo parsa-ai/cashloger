@@ -5,15 +5,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/ui/ThemeProvider";
 import AppShell from "@/components/web/AppShell";
 import { AppSplash } from "@/components/web/AppSplash";
-import { AppViews } from "@/components/web/AppViews";
-import DataLoader from "@/components/web/DataLoader";
-import { AppHeader } from "@/components/web/AppHeader";
-import { InstallPrompt } from "@/components/web/InstallPrompt";
-import { Onboarding } from "@/components/web/Onboarding";
-import { ReminderBridge } from "@/components/web/Reminders";
-import { TransactionSheetHost } from "@/components/web/TransactionSheet";
-import { SwipeNav } from "@/components/web/SwipeNav";
-import { TabBar } from "@/components/web/TabBar";
+import { AppContent } from "@/components/web/AppContent";
 import { Toaster } from "@/components/web/Toaster";
 import { createClient } from "@/lib/supabase/server";
 import { installPromptScript, splashScript } from "@/lib/pwa";
@@ -86,25 +78,7 @@ export default async function RootLayout({
         >
           <AppShell signedIn={signedIn}>
             <Toaster />
-            <InstallPrompt />
-            {signedIn ? (
-              <DataLoader>
-                <div className="flex min-h-dvh flex-col">
-                  <AppHeader />
-                  <main className="mx-auto w-full max-w-2xl flex-1 overflow-x-clip px-4 pt-[calc(env(safe-area-inset-top)+68px)] pb-[calc(max(env(safe-area-inset-bottom),12px)+96px)]">
-                    <SwipeNav>
-                      <AppViews>{children}</AppViews>
-                    </SwipeNav>
-                  </main>
-                  <TabBar />
-                  <TransactionSheetHost />
-                  <Onboarding />
-                  <ReminderBridge />
-                </div>
-              </DataLoader>
-            ) : (
-              children
-            )}
+            <AppContent>{children}</AppContent>
           </AppShell>
         </ThemeProvider>
       </body>

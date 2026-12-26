@@ -109,7 +109,7 @@ export function IntroSlides({ onDone, doneLabel }: { onDone: () => void; doneLab
         {
             art: <OfflineArt blobName={blobName} />,
             title: "بی‌اینترنت هم کار می‌کنه",
-            text: "هر چی ثبت کنی روی گوشی می‌مونه و وقتی وصل شدی خودش همگام می‌شه. با زدن بلابت بالای صفحه به دسته‌ها، اهداف پس‌انداز و تنظیمات می‌رسی.",
+            text: "حتی بدون اینترنت می‌تونی تراکنش ثبت کنی. اطلاعات مهمان روی همین دستگاه می‌مونه و بعد از ورود می‌تونی به حسابت منتقلش کنی.",
         },
     ]
     const last = index === slides.length - 1

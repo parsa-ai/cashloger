@@ -1,7 +1,7 @@
 // سرویس‌ورکر کش لاگر: صفحات و فایل‌های برنامه را کش می‌کند تا بدون اینترنت هم باز شود.
 // داده‌ها جدا از این فایل، در حافظهٔ دستگاه و صف همگام‌سازی نگه داشته می‌شوند.
 
-const VERSION = "v8";
+const VERSION = "v9";
 // اگر سرور تا این مدت جواب نداد (اینترنت ضعیف یا قطع ولی وصل‌نما)، نسخهٔ ذخیره‌شده نمایش داده می‌شود
 // (کوتاه، چون تا آن موقع صفحه سفید/سیاه است و نسخهٔ ذخیره‌شده هم همان اسکلت‌ها را دارد؛ داده‌ها سمت کاربر بار می‌شوند)
 const NAV_TIMEOUT = 1500;
@@ -86,9 +86,8 @@ self.addEventListener("message", (event) => {
     if (data.type === "WARM_PAGES" && Array.isArray(data.urls)) {
         event.waitUntil(Promise.all(data.urls.map(cachePage)));
     }
-    // بعد از خروج، صفحات کاربر قبلی نباید از کش نمایش داده شوند
-    if (data.type === "CLEAR_PAGES") {
-        event.waitUntil(caches.delete(PAGES_CACHE));
+    if (data.type === "CLEAR_ACCOUNT_PAGE") {
+        event.waitUntil(caches.open(PAGES_CACHE).then((cache) => cache.delete("/user")));
     }
 });
 

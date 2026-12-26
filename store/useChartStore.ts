@@ -3,15 +3,21 @@ import { suggestColor } from "@/lib/palette";
 import {
   applyOp,
   clearSnapshot,
+  createGuestSignInToken,
   enqueue,
   entryToRow,
   fetchRemote,
+  finishGuestImport,
+  getGuestImportState,
+  GUEST_ID,
   loadSnapshot,
   LocalData,
   Op,
   runOp,
   sameData,
   saveSnapshot,
+  startGuestImport,
+  uploadGuestData,
   accountSession,
 } from "@/lib/sync";
 import { formatIn, getUnit, roundQty } from "@/lib/boxes";
@@ -35,10 +41,13 @@ interface LogStore {
   isOnline: boolean;
   isSyncing: boolean;
   lastSyncedAt: number | null;
+  guestImport: "available" | "pending" | "failed" | null;
 
   init: (userId: string, online: boolean) => void;
   sync: () => Promise<void>;
   setOnline: (online: boolean) => void;
+  prepareGuestSignIn: () => string | null;
+  importGuest: () => void;
   // signOut: داده‌های محلی این کاربر هم پاک شود
   reset: (clearLocal?: boolean) => void;
 
@@ -113,11 +122,13 @@ const emptyState = {
   isLoading: false,
   isSyncing: false,
   lastSyncedAt: null,
+  guestImport: null,
 };
 
 export const useLogStore = create<LogStore>()((set, get) => {
   const supabase = createClient();
   let generation = 0;
+  let guestStorageWarned = false;
 
   const setData = (data: LocalData) =>
     set({
@@ -131,7 +142,13 @@ export const useLogStore = create<LogStore>()((set, get) => {
 
   const persist = () => {
     const { userId, entries, categories, goals, boxes, boxEntries, queue, lastSyncedAt } = get();
-    if (userId) saveSnapshot(userId, { entries, categories, goals, boxes, boxEntries, queue, lastSyncedAt });
+    if (!userId) return false;
+    const saved = saveSnapshot(userId, { entries, categories, goals, boxes, boxEntries, queue, lastSyncedAt });
+    if (userId === GUEST_ID) {
+      if (!saved && !guestStorageWarned) toast("ذخیره روی دستگاه ممکن نیست. با بستن برنامه اطلاعات از دست می‌ره.", "error");
+      guestStorageWarned = !saved;
+    }
+    return saved;
   };
 
   // تغییر محلی + صف برای ارسال به سرور
@@ -139,6 +156,10 @@ export const useLogStore = create<LogStore>()((set, get) => {
     const { userId, entries, categories, goals, boxes, boxEntries, queue } = get();
     if (!userId) return;
     setData(applyOp({ entries, categories, goals, boxes, boxEntries }, op));
+    if (userId === GUEST_ID) {
+      persist();
+      return;
+    }
     set({ queue: enqueue(queue, op) });
     persist();
     if (get().isOnline) void get().sync();
@@ -188,9 +209,11 @@ export const useLogStore = create<LogStore>()((set, get) => {
 
       generation++;
       sessionWarned = false;
+      guestStorageWarned = false;
       useToastStore.setState({ toasts: [] });
       useUiStore.setState(useUiStore.getInitialState());
       const snapshot = loadSnapshot(userId);
+      const isGuest = userId === GUEST_ID;
       const entries = snapshot?.entries ?? [];
       set({
         ...emptyState,
@@ -204,14 +227,15 @@ export const useLogStore = create<LogStore>()((set, get) => {
         queue: snapshot?.queue ?? [],
         lastSyncedAt: snapshot?.lastSyncedAt ?? null,
         isOnline: online,
-        isLoading: online && !snapshot,
+        isLoading: !isGuest && online && !snapshot,
+        guestImport: getGuestImportState(userId),
       });
-      if (online) void get().sync();
+      if (!isGuest && online) void get().sync();
     },
 
     sync: async () => {
       const { userId, isSyncing } = get();
-      if (!userId || isSyncing || !navigator.onLine) return;
+      if (!userId || userId === GUEST_ID || isSyncing || !navigator.onLine) return;
       const syncGeneration = generation;
       const isCurrent = () => generation === syncGeneration && get().userId === userId;
       set({ isSyncing: true });
@@ -259,7 +283,28 @@ export const useLogStore = create<LogStore>()((set, get) => {
           return;
         }
 
-        const next = get().queue.reduce(applyOp, remote.data);
+        let data = remote.data;
+        if (get().guestImport === "pending") {
+          const guest = loadSnapshot(GUEST_ID);
+          if (!guest || getGuestImportState(userId) !== "pending") {
+            set({ guestImport: null });
+          } else {
+            const result = await uploadGuestData(accountClient, userId, guest, data, () =>
+              isCurrent() && getGuestImportState(userId) === "pending"
+            );
+            if (!isCurrent()) return;
+            if (result?.ok) {
+              data = result.data;
+              if (finishGuestImport(userId, guest.version)) toast("اطلاعات مهمان به حسابت منتقل شد", "success");
+              set({ guestImport: getGuestImportState(userId) });
+            } else if (result && !result.retry) {
+              set({ guestImport: "failed" });
+              toast("انتقال اطلاعات کامل نشد. دوباره تلاش کن.", "error");
+            }
+          }
+        }
+
+        const next = get().queue.reduce(applyOp, data);
         const { entries, categories, goals, boxes, boxEntries } = get();
         if (!sameData(next, { entries, categories, goals, boxes, boxEntries })) setData(next);
         set({ isOnline: navigator.onLine, lastSyncedAt: Date.now() });
@@ -277,9 +322,18 @@ export const useLogStore = create<LogStore>()((set, get) => {
       if (online) void get().sync();
     },
 
+    prepareGuestSignIn: () => get().userId === GUEST_ID && persist() ? createGuestSignInToken() : null,
+
+    importGuest: () => {
+      const { userId } = get();
+      if (!userId || !startGuestImport(userId)) return;
+      set({ guestImport: "pending" });
+      void get().sync();
+    },
+
     reset: (clearLocal = false) => {
       const userId = get().userId;
-      if (clearLocal && userId) clearSnapshot(userId);
+      if (clearLocal && userId && userId !== GUEST_ID) clearSnapshot(userId);
       generation++;
       sessionWarned = false;
       useToastStore.setState({ toasts: [] });

@@ -10,6 +10,7 @@ import { Dialog, DialogBody, DialogContent, DialogNav } from '@/components/ui/di
 import { PasswordField } from '@/components/ui/password-field'
 import { UserBlob } from '@/components/web/Avatars'
 import { ExportSheet } from '@/components/web/ExportSheet'
+import { InstallPrompt } from '@/components/web/InstallPrompt'
 import { IntroSlides } from '@/components/web/IntroSlides'
 import { MoneyUnitSettings } from '@/components/web/MoneyUnitSettings'
 import { ReminderSettings } from '@/components/web/Reminders'
@@ -269,7 +270,7 @@ export function UserView() {
     }
     if (userId) clearSnapshot(userId)
     if (useLogStore.getState().userId === userId) reset()
-    window.location.replace('/login')
+    window.location.replace('/')
   }
 
   return (
@@ -338,6 +339,7 @@ export function UserView() {
       <Group
         title="حساب"
       >
+        <InstallPrompt />
         <Row
           onClick={() => setUsernameOpen(true)}
           leading={<IconTile color="oklch(0.62 0.17 255)"><AtSign /></IconTile>}

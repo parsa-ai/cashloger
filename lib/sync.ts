@@ -264,10 +264,11 @@ export async function accountSession(supabase: SupabaseClient, userId: string): 
     }
 }
 
-async function send(supabase: SupabaseClient, userId: string, op: Op): Promise<{ error: RemoteError | null; status: number }> {
+async function send(supabase: SupabaseClient, userId: string, op: Op, importing = false): Promise<{ error: RemoteError | null; status: number }> {
     switch (op.type) {
         case "tx.upsert": {
             const { error, status } = await supabase.from("transactions").upsert({ ...op.row, user_id: userId }, { onConflict: "id" })
+            if (importing) return { error, status }
             // اگر دسته‌اش در این فاصله (مثلاً از دستگاه دیگر) حذف شده بود، بدون دسته ذخیره کن
             if (error && op.row.category_id && (error.code === "42501" || error.code === "23503")) {
                 return supabase.from("transactions").upsert({ ...op.row, category_id: null, user_id: userId }, { onConflict: "id" })
@@ -362,6 +363,14 @@ export async function fetchRemote(
 
 // ذخیرهٔ محلی برای هر کاربر جداگانه
 const storageKey = (userId: string) => `cashlog:v1:${userId}`
+export const GUEST_ID = "guest"
+export const GUEST_SIGN_IN_PARAM = "guestTransfer"
+const GUEST_IMPORT_KEY = "cashlog:guest-import-account"
+const GUEST_SIGN_IN_KEY = "cashlog:guest-sign-in"
+
+export function hasSnapshot(userId: string) {
+    return localStorage.getItem(storageKey(userId)) !== null
+}
 
 interface Snapshot {
     entries: (Omit<LogEntry, "date"> & { date: string })[]
@@ -380,6 +389,7 @@ export function loadSnapshot(userId: string) {
         if (!raw) return null
         const snapshot = JSON.parse(raw) as Snapshot
         return {
+            version: raw,
             entries: snapshot.entries.map((e) => ({ ...e, goal: e.goal ?? null, boxEntry: e.boxEntry ?? null, date: new Date(e.date) })),
             categories: snapshot.categories,
             goals: (snapshot.goals ?? []).map((g) => ({ ...g, holdings: g.holdings ?? [] })),
@@ -417,8 +427,10 @@ export function saveSnapshot(
             lastSyncedAt: data.lastSyncedAt,
         }
         localStorage.setItem(storageKey(userId), JSON.stringify(snapshot))
+        return true
     } catch {
         // فضای ذخیره‌سازی در دسترس نیست؛ داده‌ها فقط در حافظه می‌مانند
+        return false
     }
 }
 
@@ -428,4 +440,100 @@ export function clearSnapshot(userId: string) {
     } catch {
         // نادیده بگیر
     }
+}
+
+export function getGuestImportState(userId: string) {
+    try {
+        if (userId === GUEST_ID || !hasSnapshot(GUEST_ID)) return null
+        const owner = localStorage.getItem(GUEST_IMPORT_KEY)
+        if (owner === userId) return "pending"
+        if (!owner) return "available"
+    } catch { }
+    return null
+}
+
+export function createGuestSignInToken() {
+    try {
+        if (!hasSnapshot(GUEST_ID)) return null
+        const token = crypto.randomUUID()
+        localStorage.setItem(GUEST_SIGN_IN_KEY, token)
+        return token
+    } catch {
+        return null
+    }
+}
+
+export function consumeGuestSignIn(token: string) {
+    try {
+        if (localStorage.getItem(GUEST_SIGN_IN_KEY) !== token) return false
+        localStorage.removeItem(GUEST_SIGN_IN_KEY)
+        return true
+    } catch {
+        return false
+    }
+}
+
+export function startGuestImport(userId: string) {
+    try {
+        if (!getGuestImportState(userId)) return false
+        localStorage.setItem(GUEST_IMPORT_KEY, userId)
+        return true
+    } catch {
+        return false
+    }
+}
+
+export function finishGuestImport(userId: string, version: string) {
+    try {
+        if (localStorage.getItem(GUEST_IMPORT_KEY) !== userId) return false
+        if (localStorage.getItem(storageKey(GUEST_ID)) !== version) return false
+        localStorage.removeItem(storageKey(GUEST_ID))
+        localStorage.removeItem(GUEST_IMPORT_KEY)
+        return true
+    } catch {
+        return false
+    }
+}
+
+export async function uploadGuestData(
+    supabase: SupabaseClient,
+    userId: string,
+    guest: LocalData,
+    account: LocalData,
+    isCurrent: () => boolean,
+): Promise<{ ok: true; data: LocalData } | Extract<OpResult, { ok: false }> | null> {
+    const categoryIds = new Map<string, string>()
+    const operations: Op[] = []
+
+    for (const category of guest.categories) {
+        const existing = account.categories.find((c) => c.kind === category.kind && c.label === category.label)
+        categoryIds.set(category.id, existing?.id ?? category.id)
+        if (!existing || existing.id === category.id) {
+            operations.push({ opId: category.id, type: "cat.upsert", row: category })
+        }
+    }
+
+    for (const box of guest.boxes) operations.push({ opId: box.id, type: "box.upsert", row: box })
+    for (const goal of guest.goals) operations.push({ opId: goal.id, type: "goal.upsert", row: goal })
+    for (const entry of guest.boxEntries) operations.push({ opId: entry.id, type: "boxtx.upsert", row: entry })
+    for (const entry of guest.entries) {
+        const row = entryToRow(entry)
+        row.category_id = row.category_id ? categoryIds.get(row.category_id) ?? null : null
+        operations.push({ opId: row.id, type: "tx.upsert", row })
+    }
+
+    // Keep source IDs for retrying an interrupted upload without creating duplicate rows.
+    for (const op of operations) {
+        if (!isCurrent()) return null
+        try {
+            const { error, status } = await send(supabase, userId, op, true)
+            const result = toResult(error, status)
+            if (!result.ok) return result
+        } catch (error) {
+            const result = toResult({ message: error instanceof Error ? error.message : String(error) }, 0)
+            if (!result.ok) return result
+        }
+    }
+
+    return { ok: true, data: operations.reduce(applyOp, account) }
 }

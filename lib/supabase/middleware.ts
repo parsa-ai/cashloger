@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { ACCOUNT_PATH, isAppView, safeReturnPath } from '@/lib/nav'
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -36,30 +37,24 @@ export async function updateSession(request: NextRequest) {
 
   // Session cookies and authenticated responses must never be shared by an HTTP cache.
   supabaseResponse.headers.set('Cache-Control', 'private, no-store')
-  const redirect = (pathname: string) => {
-    const url = request.nextUrl.clone()
-    url.pathname = pathname
+  const redirect = (url: URL) => {
     const response = NextResponse.redirect(url)
     supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie))
     response.headers.set('Cache-Control', 'private, no-store')
     return response
   }
 
-  const isAuthPage = request.nextUrl.pathname.startsWith('/login')
-  const isAuthCallback = request.nextUrl.pathname.startsWith('/auth/')
-  // کرون با توکن خودش احراز می‌شود، نه با نشست کاربر
-  const isCron = request.nextUrl.pathname.startsWith('/api/cron/')
+  const { pathname, search, origin } = request.nextUrl
 
-  if (isAuthCallback || isCron) {
-    return supabaseResponse
+  if (!user && (pathname === ACCOUNT_PATH || pathname.startsWith(`${ACCOUNT_PATH}/`))) {
+    const login = new URL('/login', origin)
+    login.searchParams.set('redirectTo', pathname + search)
+    return redirect(login)
   }
 
-  if (!user && !isAuthPage) {
-    return redirect('/login')
-  }
-
-  if (user && isAuthPage) {
-    return redirect('/')
+  if (user && pathname === '/login') {
+    const destination = new URL(safeReturnPath(request.nextUrl.searchParams.get('redirectTo')), origin)
+    return redirect(isAppView(destination.pathname) ? destination : new URL('/', origin))
   }
 
   return supabaseResponse

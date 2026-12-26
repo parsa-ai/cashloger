@@ -50,8 +50,9 @@ function DialogOverlay({
 function DialogContent({
   className,
   children,
+  hasDescription = false,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content>) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> & { hasDescription?: boolean }) {
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -59,7 +60,7 @@ function DialogContent({
         data-slot="dialog-content"
         // کیبورد نباید وسط انیمیشن باز شدن شیت بالا بیاید
         onOpenAutoFocus={(e) => e.preventDefault()}
-        aria-describedby={undefined}
+        {...(hasDescription ? {} : { "aria-describedby": undefined })}
         className={cn(
           "fixed z-50 flex w-full flex-col bg-background outline-none",
           "inset-x-0 bottom-0 max-h-[94dvh] rounded-t-2xl safe-bottom will-change-transform data-[state=open]:animate-sheet-in data-[state=closed]:animate-sheet-out",

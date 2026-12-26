@@ -6,7 +6,7 @@ import { Loader2 } from "lucide-react"
 
 import { ProfileProvider } from "@/components/web/ProfileProvider"
 import { createClient, createSessionClient, readOfflineAccount } from "@/lib/supabase/client"
-import { loadSnapshot } from "@/lib/sync"
+import { consumeGuestSignIn, GUEST_ID, GUEST_SIGN_IN_PARAM, loadSnapshot } from "@/lib/sync"
 import { useLogStore } from "@/store/useChartStore"
 
 type Account = { id: string; email: string | null }
@@ -18,7 +18,7 @@ function DataLoader({ children }: { children: React.ReactNode }) {
     const [account, setAccount] = useState<Account | null>()
     const [profile, setProfile] = useState<{ userId: string; username: string | null } | null>(null)
     const storeUserId = useLogStore((s) => s.userId)
-    const userId = account?.id
+    const userId = account === undefined ? undefined : account?.id ?? GUEST_ID
 
     useEffect(() => {
         const supabase = createClient()
@@ -29,8 +29,11 @@ function DataLoader({ children }: { children: React.ReactNode }) {
 
         const openAccount = (next: Account | null, online: boolean, clearPrevious = false) => {
             const store = useLogStore.getState()
-            if (store.userId && store.userId !== next?.id) store.reset(clearPrevious && store.queue.length === 0)
-            if (next) store.init(next.id, online)
+            const nextId = next?.id ?? GUEST_ID
+            if (store.userId && store.userId !== nextId && store.userId !== GUEST_ID) {
+                store.reset(clearPrevious && store.queue.length === 0)
+            }
+            store.init(nextId, online)
             setAccount(next)
         }
 
@@ -40,7 +43,15 @@ function DataLoader({ children }: { children: React.ReactNode }) {
             sessionResolved = true
             setSession(next)
             openAccount(next && { id: next.user.id, email: next.user.email ?? null }, navigator.onLine, true)
-            if (!next && navigator.onLine) window.location.replace("/login")
+            if (!next) return
+
+            const url = new URL(window.location.href)
+            const transfer = url.searchParams.get(GUEST_SIGN_IN_PARAM)
+            if (!transfer) return
+
+            if (consumeGuestSignIn(transfer)) useLogStore.getState().importGuest()
+            url.searchParams.delete(GUEST_SIGN_IN_PARAM)
+            window.history.replaceState(window.history.state, "", url)
         }
 
         const restoreOffline = async () => {
@@ -91,7 +102,7 @@ function DataLoader({ children }: { children: React.ReactNode }) {
         const onOffline = () => useLogStore.getState().setOnline(false)
         const timer = setInterval(() => {
             const store = useLogStore.getState()
-            if (navigator.onLine && (!sessionResolved || !store.isOnline || store.queue.length > 0)) {
+            if (navigator.onLine && (!sessionResolved || !store.isOnline || store.queue.length > 0 || store.guestImport === "pending")) {
                 void refreshSession()
             }
         }, 30_000)
@@ -125,18 +136,16 @@ function DataLoader({ children }: { children: React.ReactNode }) {
         return () => { cancelled = true }
     }, [session])
 
-    if (!account || storeUserId !== userId) {
+    if (userId === undefined || storeUserId !== userId) {
         return (
             <div className="grid min-h-dvh place-content-center text-center text-muted-foreground" role="status">
-                {account === undefined || account ? <Loader2 className="mx-auto size-6 animate-spin" /> : (
-                    <button className="text-primary" onClick={() => window.location.reload()}>به اینترنت وصل شو و دوباره تلاش کن</button>
-                )}
+                <Loader2 className="mx-auto size-6 animate-spin" />
             </div>
         )
     }
 
     return (
-        <ProfileProvider key={userId} username={profile?.userId === userId ? profile.username : null} email={account.email}>
+        <ProfileProvider key={userId} username={profile?.userId === userId ? profile.username : null} email={account?.email ?? null} isGuest={!account}>
             {children}
         </ProfileProvider>
     )

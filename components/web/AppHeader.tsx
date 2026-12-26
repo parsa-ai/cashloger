@@ -1,13 +1,14 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft, ChevronRight, LogIn } from "lucide-react"
 import { sleepy } from "blobatar/expression"
 
 import { UserBlob } from "@/components/web/Avatars"
 import { NavLink } from "@/components/web/NavLink"
-import { useBlobName } from "@/components/web/ProfileProvider"
+import { useBlobName, useProfile } from "@/components/web/ProfileProvider"
 import { navigate, TABS } from "@/lib/nav"
 import { cn, formatMonthTitle, haptic, isSamePersianMonth, shiftPersianMonth } from "@/lib/utils"
 import { useLogStore } from "@/store/useChartStore"
@@ -138,7 +139,7 @@ function MonthPicker() {
 let entryPath: string | null = null
 let navigated = false
 
-function BackButton({ pathname }: { pathname: string }) {
+function BackButton({ pathname, isGuest }: { pathname: string; isGuest: boolean }) {
     return (
         <button
             type="button"
@@ -146,7 +147,7 @@ function BackButton({ pathname }: { pathname: string }) {
             onClick={() => {
                 haptic()
                 if (navigated) window.history.back()
-                else navigate(PARENTS[pathname] ?? "/", { replace: true })
+                else navigate(isGuest ? "/" : PARENTS[pathname] ?? "/", { replace: true })
             }}
             className="glass press pointer-events-auto grid size-11 place-items-center justify-self-start rounded-full text-primary"
         >
@@ -158,6 +159,7 @@ function BackButton({ pathname }: { pathname: string }) {
 // هدر شناور شیشه‌ای: پروفایل یا برگشت، عنوان صفحه، انتخاب ماه در تب‌ها
 export function AppHeader() {
     const pathname = usePathname()
+    const { isGuest } = useProfile()
     const isTab = (TABS as readonly string[]).includes(pathname)
     const title = TITLES[pathname]
     // صندوق‌ها به ماه وابسته نیستند
@@ -177,7 +179,14 @@ export function AppHeader() {
             />
             <header className="pointer-events-none fixed inset-x-0 top-0 z-40 pt-[calc(env(safe-area-inset-top)+8px)]">
                 <div className="mx-auto grid max-w-2xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4">
-                    {isTab ? <ProfileChip /> : <BackButton pathname={pathname} />}
+                    {isTab ? (
+                        isGuest ? (
+                            <Link href="/login" prefetch={false} className="glass press pointer-events-auto flex h-11 items-center gap-2 justify-self-start rounded-full px-3.5 text-[14px] font-semibold text-primary">
+                                <LogIn aria-hidden className="size-[18px]" />
+                                ورود
+                            </Link>
+                        ) : <ProfileChip />
+                    ) : <BackButton pathname={pathname} isGuest={isGuest} />}
 
                     {title ? (
                         <div className="glass pointer-events-auto flex h-11 min-w-0 items-center justify-center rounded-full px-5">

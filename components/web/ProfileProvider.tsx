@@ -5,19 +5,22 @@ import { createContext, useContext, useState } from "react"
 interface Profile {
     username: string | null
     email: string | null
+    isGuest: boolean
     setUsername: (username: string) => void
 }
 
-const ProfileContext = createContext<Profile>({ username: null, email: null, setUsername: () => {} })
+const ProfileContext = createContext<Profile>({ username: null, email: null, isGuest: true, setUsername: () => {} })
 
 // پروفایل کاربر فعلی که سرور خوانده؛ با context تا رندر سرور و مرورگر یکی باشد
 export function ProfileProvider({
     username: initialUsername,
     email,
+    isGuest,
     children,
 }: {
     username: string | null
     email: string | null
+    isGuest: boolean
     children: React.ReactNode
 }) {
     const [username, setUsername] = useState(initialUsername)
@@ -28,7 +31,7 @@ export function ProfileProvider({
         setUsername(initialUsername)
     }
 
-    return <ProfileContext.Provider value={{ username, email, setUsername }}>{children}</ProfileContext.Provider>
+    return <ProfileContext.Provider value={{ username, email, isGuest, setUsername }}>{children}</ProfileContext.Provider>
 }
 
 export const useProfile = () => useContext(ProfileContext)

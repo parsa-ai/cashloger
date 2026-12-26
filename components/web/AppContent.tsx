@@ -1,0 +1,54 @@
+"use client"
+
+import { usePathname } from "next/navigation"
+
+import { AppHeader } from "@/components/web/AppHeader"
+import { AppViews } from "@/components/web/AppViews"
+import DataLoader from "@/components/web/DataLoader"
+import { GuestWelcome } from "@/components/web/GuestWelcome"
+import { Onboarding } from "@/components/web/Onboarding"
+import { useProfile } from "@/components/web/ProfileProvider"
+import { ReminderBridge } from "@/components/web/Reminders"
+import { SwipeNav } from "@/components/web/SwipeNav"
+import { TabBar } from "@/components/web/TabBar"
+import { TransactionSheetHost } from "@/components/web/TransactionSheet"
+import { ACCOUNT_PATH, isAppView } from "@/lib/nav"
+
+function AppFrame({ children }: { children: React.ReactNode }) {
+    const pathname = usePathname()
+    const { isGuest } = useProfile()
+    const accountLocked = isGuest && pathname === ACCOUNT_PATH
+    const frame = (
+        <div className="flex min-h-dvh flex-col">
+            <AppHeader />
+            <main className="mx-auto w-full max-w-2xl flex-1 overflow-x-clip px-4 pt-[calc(env(safe-area-inset-top)+68px)] pb-[calc(max(env(safe-area-inset-bottom),12px)+96px)]">
+                {!accountLocked && (
+                    <SwipeNav>
+                        <AppViews>{children}</AppViews>
+                    </SwipeNav>
+                )}
+            </main>
+            <TabBar />
+            <TransactionSheetHost />
+            {!isGuest && (
+                <>
+                    <Onboarding />
+                    <ReminderBridge />
+                </>
+            )}
+        </div>
+    )
+
+    return isGuest ? <GuestWelcome>{frame}</GuestWelcome> : frame
+}
+
+export function AppContent({ children }: { children: React.ReactNode }) {
+    const pathname = usePathname()
+    if (!isAppView(pathname)) return children
+
+    return (
+        <DataLoader>
+            <AppFrame>{children}</AppFrame>
+        </DataLoader>
+    )
+}

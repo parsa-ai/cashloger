@@ -13,7 +13,20 @@ export function tabIndex(pathname: string) {
 }
 
 export function isAppView(pathname: string) {
-    return pathname in ORDER
+    return Object.hasOwn(ORDER, pathname)
+}
+
+export const ACCOUNT_PATH = "/user"
+
+export function safeReturnPath(path: string | null) {
+    if (!path?.startsWith("/") || path.startsWith("//") || path.includes("\\")) return "/"
+
+    try {
+        const base = "https://cashlog.invalid"
+        const url = new URL(path, base)
+        if (url.origin === base && !url.pathname.startsWith("//")) return url.pathname + url.search + url.hash
+    } catch { }
+    return "/"
 }
 
 // جابه‌جایی بین صفحه‌های برنامه بدون رفت‌وبرگشت به سرور: همهٔ صفحه‌ها سمت کاربر رندر می‌شوند
