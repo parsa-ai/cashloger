@@ -15,7 +15,6 @@ import { Group, Row } from "@/components/web/Group"
 import { MoneyInput } from "@/components/web/MoneyInput"
 import { QuantityInput } from "@/components/web/QuantityInput"
 import { SegmentedControl } from "@/components/web/SegmentedControl"
-import { useViewActive } from "@/components/web/ViewActive"
 import {
     allocatedByBox,
     BOX_PRESETS,
@@ -434,12 +433,10 @@ function BoxSheet() {
     const setOpen = useUiStore((s) => s.setBoxOpen)
     const setEditing = useUiStore((s) => s.setBoxEditing)
 
-    // صندوق‌ها تب است و پنهان زنده می‌ماند؛ با رفتن به تب دیگر شیت بسته شود تا برگشتن دوباره بازش نکند
-    const active = useViewActive()
-    useEffect(() => {
-        if (!active) setOpen(false)
-    }, [active, setOpen])
-    useEffect(() => () => setOpen(false), [setOpen])
+    // با ترک صفحهٔ صندوق‌ها شیت بسته شود تا برگشتن به صفحه دوباره بازش نکند
+    useEffect(() => () => {
+        if (window.location.pathname !== "/boxes") setOpen(false)
+    }, [setOpen])
 
     // نسخهٔ آخر صندوق باز شده تا اگر حذف شد، شیت هنگام بسته شدن همان را نشان دهد
     const [last, setLast] = useState<Box | undefined>()

@@ -2,10 +2,11 @@
 
 import { useEffect } from "react"
 
+import { TABS } from "@/lib/nav"
 import { useMoneyUnitStore } from "@/store/useMoneyUnitStore"
 
 // صفحاتی که برای کار آفلاین از قبل کش می‌شوند
-const OFFLINE_PAGES = ["/", "/logs", "/categories", "/goals", "/boxes"]
+const OFFLINE_PAGES = [...TABS, "/categories", "/goals", "/boxes"]
 
 // فایل‌هایی که با import() تنبل بار می‌شوند در HTML صفحه نیستند و سرویس‌ورکر از قبل کششان نمی‌کند؛
 // یک بار (وقتی صفحه زیر کنترل سرویس‌ورکر است) دانلودشان می‌کنیم تا آفلاین هم در دسترس باشند (مثلاً خروجی اکسل)

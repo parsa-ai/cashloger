@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react"
 import { usePathname } from "next/navigation"
-import { ChartPie, Plus, ReceiptText, Wallet } from "lucide-react"
+import { ChartPie,  LayoutGrid, Plus, ReceiptText } from "lucide-react"
 
 import { NavLink } from "@/components/web/NavLink"
 import { navigate, TABS, tabIndex } from "@/lib/nav"
@@ -12,7 +12,7 @@ import { useUiStore } from "@/store/useUiStore"
 const ITEMS = [
     { label: "خلاصه", icon: ChartPie },
     { label: "تراکنش‌ها", icon: ReceiptText },
-    { label: "صندوق‌ها", icon: Wallet },
+    { label: "امکانات", icon: LayoutGrid },
 ]
 
 // نوار تب شناور شیشه‌ای؛ نشانگر را می‌شود با انگشت روی تب دیگر کشید
@@ -126,11 +126,11 @@ export function TabBar() {
                                 }}
                                 aria-current={i === active ? "page" : undefined}
                                 className={cn(
-                                    "relative flex flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium transition-colors duration-200",
+                                    "relative flex flex-col items-center justify-center gap-0.75 rounded-full text-[10px] font-medium transition-colors duration-200",
                                     on ? "text-primary" : "text-foreground/70"
                                 )}
                             >
-                                <Icon className="size-[22px]" strokeWidth={on ? 2.2 : 1.8} />
+                                <Icon className="size-[20px]" strokeWidth={on ? 2.2 : 1.8} />
                                 {label}
                             </NavLink>
                         )

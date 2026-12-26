@@ -7,10 +7,11 @@ import { BoxesView } from "@/components/web/Boxes"
 import { CategoryManager } from "@/components/web/CategoryManager"
 import { GoalsView } from "@/components/web/Goals"
 import { HomeView } from "@/components/web/HomeView"
+import { ToolsView } from "@/components/web/ToolsView"
 import { TransactionList } from "@/components/web/TransactionList"
 import { UserView } from "@/components/web/UserView"
 import { ViewActiveContext } from "@/components/web/ViewActive"
-import { routeIndex, tabIndex } from "@/lib/nav"
+import { routeIndex, tabIndex, TOOLS_PATH } from "@/lib/nav"
 
 const VIEWS: Record<string, React.ComponentType> = {
     "/": HomeView,
@@ -19,6 +20,7 @@ const VIEWS: Record<string, React.ComponentType> = {
     "/categories": CategoryManager,
     "/goals": GoalsView,
     "/boxes": BoxesView,
+    [TOOLS_PATH]: ToolsView,
 }
 
 const ANIMATIONS = ["animate-page-in", "animate-slide-next", "animate-slide-prev"]

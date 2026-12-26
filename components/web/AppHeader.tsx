@@ -9,7 +9,7 @@ import { sleepy } from "blobatar/expression"
 import { UserBlob } from "@/components/web/Avatars"
 import { NavLink } from "@/components/web/NavLink"
 import { useBlobName, useProfile } from "@/components/web/ProfileProvider"
-import { navigate, TABS } from "@/lib/nav"
+import { navigate, tabIndex, TOOLS_PATH } from "@/lib/nav"
 import { cn, formatMonthTitle, haptic, isSamePersianMonth, shiftPersianMonth } from "@/lib/utils"
 import { useLogStore } from "@/store/useChartStore"
 import useDateStore from "@/store/useYearStore"
@@ -17,8 +17,9 @@ import useDateStore from "@/store/useYearStore"
 // صفحهٔ بالادستی هر صفحهٔ داخلی، وقتی تاریخچه‌ای برای برگشت نیست
 const PARENTS: Record<string, string> = {
     "/user": "/",
-    "/categories": "/user",
-    "/goals": "/",
+    "/categories": TOOLS_PATH,
+    "/goals": TOOLS_PATH,
+    "/boxes": TOOLS_PATH,
 }
 
 const TITLES: Record<string, string> = {
@@ -26,6 +27,7 @@ const TITLES: Record<string, string> = {
     "/categories": "دسته‌بندی‌ها",
     "/goals": "اهداف پس‌انداز",
     "/boxes": "صندوق‌ها",
+    [TOOLS_PATH]: "امکانات",
 }
 
 // «در حال ارسال» فقط اگر بیش از یک لحظه طول بکشد، تا با هر ثبت چشمک نزند
@@ -139,7 +141,7 @@ function MonthPicker() {
 let entryPath: string | null = null
 let navigated = false
 
-function BackButton({ pathname, isGuest }: { pathname: string; isGuest: boolean }) {
+function BackButton({ pathname }: { pathname: string }) {
     return (
         <button
             type="button"
@@ -147,7 +149,7 @@ function BackButton({ pathname, isGuest }: { pathname: string; isGuest: boolean 
             onClick={() => {
                 haptic()
                 if (navigated) window.history.back()
-                else navigate(isGuest ? "/" : PARENTS[pathname] ?? "/", { replace: true })
+                else navigate(PARENTS[pathname] ?? "/", { replace: true })
             }}
             className="glass press pointer-events-auto grid size-11 place-items-center justify-self-start rounded-full text-primary"
         >
@@ -160,10 +162,9 @@ function BackButton({ pathname, isGuest }: { pathname: string; isGuest: boolean 
 export function AppHeader() {
     const pathname = usePathname()
     const { isGuest } = useProfile()
-    const isTab = (TABS as readonly string[]).includes(pathname)
+    const isTab = tabIndex(pathname) !== -1
     const title = TITLES[pathname]
-    // صندوق‌ها به ماه وابسته نیستند
-    const showMonth = isTab && pathname !== "/boxes"
+    const showMonth = pathname === "/" || pathname === "/logs"
 
     useEffect(() => {
         if (entryPath === null) entryPath = pathname
@@ -186,7 +187,7 @@ export function AppHeader() {
                                 ورود
                             </Link>
                         ) : <ProfileChip />
-                    ) : <BackButton pathname={pathname} isGuest={isGuest} />}
+                    ) : <BackButton pathname={pathname} />}
 
                     {title ? (
                         <div className="glass pointer-events-auto flex h-11 min-w-0 items-center justify-center rounded-full px-5">

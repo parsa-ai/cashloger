@@ -7,9 +7,7 @@ import { Dialog, DialogBody, DialogContent, DialogNav } from "@/components/ui/di
 import { AnimatedNumber } from "@/components/web/AnimatedNumber"
 import { buildChartItems, CategoryBreakdown, SpendingChart } from "@/components/web/Chart"
 import { CategoryAvatar } from "@/components/web/Avatars"
-import { GoalsLink } from "@/components/web/Goals"
 import { Group, Row } from "@/components/web/Group"
-import { NavLink } from "@/components/web/NavLink"
 import { SegmentedControl } from "@/components/web/SegmentedControl"
 import { formatMoney } from "@/lib/money"
 import { Category, LogEntry, LogKind } from "@/lib/types"
@@ -235,9 +233,6 @@ export function HomeView() {
                 />
             </div>
             {kind === "cost" && <Budgets entries={entries} categories={categories} />}
-            <Group>
-                <GoalsLink />
-            </Group>
 
             <Dialog open={breakdownOpen && items.length > 0} onOpenChange={setBreakdownOpen}>
                 <DialogContent>

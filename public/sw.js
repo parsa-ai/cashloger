@@ -1,14 +1,14 @@
 // سرویس‌ورکر کش لاگر: صفحات و فایل‌های برنامه را کش می‌کند تا بدون اینترنت هم باز شود.
 // داده‌ها جدا از این فایل، در حافظهٔ دستگاه و صف همگام‌سازی نگه داشته می‌شوند.
 
-const VERSION = "v9";
+const VERSION = "v10";
 // اگر سرور تا این مدت جواب نداد (اینترنت ضعیف یا قطع ولی وصل‌نما)، نسخهٔ ذخیره‌شده نمایش داده می‌شود
 // (کوتاه، چون تا آن موقع صفحه سفید/سیاه است و نسخهٔ ذخیره‌شده هم همان اسکلت‌ها را دارد؛ داده‌ها سمت کاربر بار می‌شوند)
 const NAV_TIMEOUT = 1500;
 const SHELL_CACHE = `shell-${VERSION}`;
 const STATIC_CACHE = `static-${VERSION}`;
 const PAGES_CACHE = `pages-${VERSION}`;
-const APP_PAGES = ["/", "/logs", "/user", "/categories", "/goals", "/boxes"];
+const APP_PAGES = ["/", "/logs", "/tools", "/user", "/categories", "/goals", "/boxes"];
 
 const SHELL_FILES = [
     "/offline.html",

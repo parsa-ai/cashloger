@@ -1,8 +1,18 @@
+export const TOOLS_PATH = "/tools"
+
 // تب‌های اصلی برنامه به ترتیب (در راست‌به‌چپ از راست به چپ)؛ تنظیمات از بلاب بالای صفحه باز می‌شود
-export const TABS = ["/", "/logs", "/boxes"] as const
+export const TABS = ["/", "/logs", TOOLS_PATH] as const
 
 // ترتیب همهٔ صفحه‌ها برای جهت انیمیشن جابه‌جایی
-const ORDER: Record<string, number> = { "/": 0, "/logs": 1, "/boxes": 2, "/user": 3, "/categories": 4, "/goals": 5 }
+const ORDER: Record<string, number> = {
+    "/": 0,
+    "/logs": 1,
+    [TOOLS_PATH]: 2,
+    "/boxes": 3,
+    "/user": 4,
+    "/categories": 5,
+    "/goals": 6,
+}
 
 export function routeIndex(pathname: string) {
     return ORDER[pathname] ?? -1

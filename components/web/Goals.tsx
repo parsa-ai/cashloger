@@ -1,7 +1,7 @@
 "use client"
 
 import { SubmitEvent, useEffect, useMemo, useState } from "react"
-import { Banknote, Check, Minus, Pencil, PiggyBank, Plus, Trash2 } from "lucide-react"
+import { Banknote, Check, Minus, Pencil, Plus, Trash2 } from "lucide-react"
 import { happy } from "blobatar/expression"
 
 import { Button } from "@/components/ui/button"
@@ -10,7 +10,7 @@ import { CategoryAvatar } from "@/components/web/Avatars"
 import { Chips } from "@/components/web/Chips"
 import { ColorPicker } from "@/components/web/ColorPicker"
 import { EmptyState } from "@/components/web/EmptyState"
-import { Group, IconTile, Row } from "@/components/web/Group"
+import { Group, Row } from "@/components/web/Group"
 import { MoneyInput } from "@/components/web/MoneyInput"
 import { NavLink } from "@/components/web/NavLink"
 import { PersianCalendar } from "@/components/web/PersianCalendar"
@@ -609,34 +609,5 @@ export function GoalsView() {
 
             <GoalSheet />
         </div>
-    )
-}
-
-// ردیف کوچک اهداف در صفحهٔ اصلی که صفحهٔ اهداف را باز می‌کند
-export function GoalsLink() {
-    const unit = useMoneyUnit()
-    const goals = useLogStore((s) => s.goals)
-    const totals = useGoalTotals()
-
-    const saved = goals.reduce((sum, g) => sum + Math.min(totals.get(g.id)?.total ?? 0, g.target), 0)
-    const target = goals.reduce((sum, g) => sum + g.target, 0)
-    const total = goals.reduce((sum, g) => sum + (totals.get(g.id)?.total ?? 0), 0)
-
-    return (
-        <Row
-            href="/goals"
-            leading={
-                <IconTile color="oklch(0.65 0.16 25)">
-                    <PiggyBank />
-                </IconTile>
-            }
-            title="اهداف پس‌انداز"
-            subtitle={
-                goals.length === 0
-                    ? "برای خریدهای بزرگ هدف بگذار"
-                    : `${goals.length.toLocaleString("fa-IR")} هدف · ${Math.floor((saved / target) * 100).toLocaleString("fa-IR")}٪`
-            }
-            trailing={goals.length > 0 && <span className="num text-[15px] text-muted-foreground">{formatMoney(total, unit)}</span>}
-        />
     )
 }
