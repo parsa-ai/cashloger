@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useState, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { CloudUpload } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -11,8 +11,45 @@ import { CategoryOnboarding } from "@/components/web/Onboarding"
 import { GUEST_ID, GUEST_SIGN_IN_PARAM, hasSnapshot } from "@/lib/sync"
 import { useLogStore } from "@/store/useChartStore"
 
-type Step = "intro" | "install" | "categories" | "sign-in" | "done"
+type Step = "install" | "intro" | "categories" | "sign-in" | "done"
 const WELCOME_STEP_KEY = "cashlog:welcome-step"
+const LEGACY_INTRO_SEEN_KEY = "cashlog:intro-seen"
+const INTRO_SEEN_COOKIE = "cashlog-intro-seen"
+
+function hasIntroCookie() {
+    try {
+        return document.cookie.split(/;\s*/).includes(`${INTRO_SEEN_COOKIE}=1`)
+    } catch {
+        return false
+    }
+}
+
+function rememberIntro() {
+    // Safari can copy cookies to a new Home Screen app with its own local storage.
+    try {
+        document.cookie = `${INTRO_SEEN_COOKIE}=1; Max-Age=31536000; Path=/; SameSite=Lax`
+    } catch { }
+}
+
+function saveStep(next: Exclude<Step, "install">) {
+    try {
+        localStorage.setItem(WELCOME_STEP_KEY, next)
+    } catch { }
+}
+
+function saveIntroCompletion() {
+    rememberIntro()
+    saveStep("categories")
+}
+
+function hasLegacyIntroProgress() {
+    try {
+        // The previous flow recorded "install" after the slides.
+        return localStorage.getItem(WELCOME_STEP_KEY) === "install" || localStorage.getItem(LEGACY_INTRO_SEEN_KEY) === "1"
+    } catch {
+        return false
+    }
+}
 
 function readStep(): Step {
     try {
@@ -20,9 +57,10 @@ function readStep(): Step {
         if (saved === "done" || saved === "form") return hasSnapshot(GUEST_ID) ? "done" : "categories"
         if (saved === "sign-in") return hasSnapshot(GUEST_ID) ? "sign-in" : "categories"
         if (saved === "categories") return "categories"
-        if (saved === "install" || localStorage.getItem("cashlog:intro-seen") === "1") return "install"
+        if (saved === "intro") return hasIntroCookie() ? "categories" : "intro"
+        if (hasLegacyIntroProgress()) return "install"
     } catch { }
-    return "intro"
+    return hasIntroCookie() ? "categories" : "install"
 }
 
 function subscribe(onChange: () => void) {
@@ -33,20 +71,35 @@ function subscribe(onChange: () => void) {
 export function GuestWelcome({ children }: { children: React.ReactNode }) {
     const savedStep = useSyncExternalStore<Step | null>(subscribe, readStep, () => null)
     const [step, setStep] = useState<Step | null>(null)
+    const installFinished = useRef(false)
 
-    const advance = useCallback((next: Exclude<Step, "intro">) => {
-        try {
-            localStorage.setItem(WELCOME_STEP_KEY, next)
-        } catch { }
+    const advance = useCallback((next: Exclude<Step, "install">) => {
+        saveStep(next)
         setStep(next)
     }, [])
-    const finishInstall = useCallback(() => advance("categories"), [advance])
+    const finishIntro = useCallback(() => {
+        saveIntroCompletion()
+        setStep("categories")
+    }, [])
+    const finishInstall = useCallback(() => {
+        if (installFinished.current) return
+        installFinished.current = true
+        if (hasLegacyIntroProgress()) finishIntro()
+        else advance("intro")
+    }, [advance, finishIntro])
     const activeStep = step ?? savedStep
 
+    useEffect(() => {
+        if (savedStep === "categories" || savedStep === "sign-in" || savedStep === "done" ||
+            (savedStep === "install" && hasLegacyIntroProgress())) {
+            if (!hasIntroCookie()) rememberIntro()
+        }
+    }, [savedStep])
+
     switch (activeStep) {
-        case "intro": return <IntroSlides doneLabel="ادامه" onDone={() => advance("install")} />
         case "install": return <div className="min-h-dvh"><InstallPrompt onDone={finishInstall} /></div>
-        case "categories": return <CategoryOnboarding onDone={() => advance("sign-in")} />
+        case "intro": return <IntroSlides doneLabel="ادامه" onDone={finishIntro} onSignIn={saveIntroCompletion} />
+        case "categories": return <CategoryOnboarding showSignIn onDone={() => advance("sign-in")} />
         case "sign-in":
         case "done": return (
             <>

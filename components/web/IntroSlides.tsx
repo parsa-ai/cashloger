@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
+import Link from "next/link"
 import { ChartPie, ChevronLeft, ChevronRight, Plus, ReceiptText } from "lucide-react"
 import { happy, sleepy } from "blobatar/expression"
 
@@ -85,7 +86,11 @@ function OfflineArt({ blobName }: { blobName: string }) {
 }
 
 // چند اسلاید کوتاه که کار با برنامه را به کاربر تازه نشان می‌دهد؛ با کشیدن یا دکمهٔ «بعدی» ورق می‌خورد
-export function IntroSlides({ onDone, doneLabel }: { onDone: () => void; doneLabel: string }) {
+export function IntroSlides({ onDone, doneLabel, onSignIn }: {
+    onDone: () => void
+    doneLabel: string
+    onSignIn?: () => void
+}) {
     const blobName = useBlobName()
     const trackRef = useRef<HTMLDivElement>(null)
     const [index, setIndex] = useState(0)
@@ -109,7 +114,7 @@ export function IntroSlides({ onDone, doneLabel }: { onDone: () => void; doneLab
         {
             art: <OfflineArt blobName={blobName} />,
             title: "بی‌اینترنت هم کار می‌کنه",
-            text: "حتی بدون اینترنت می‌تونی تراکنش ثبت کنی. اطلاعات مهمان روی همین دستگاه می‌مونه و بعد از ورود می‌تونی به حسابت منتقلش کنی.",
+            text: "حتی بدون اینترنت می‌تونی تراکنش ثبت کنی. اطلاعات روی همین دستگاه می‌مونه و بعد از ورود می‌تونی به حسابت منتقلش کنی.",
         },
     ]
     const last = index === slides.length - 1
@@ -200,9 +205,16 @@ export function IntroSlides({ onDone, doneLabel }: { onDone: () => void; doneLab
                             />
                         ))}
                     </div>
-                    <Button size="lg" className="w-full" onClick={next}>
-                        {last ? doneLabel : "بعدی"}
-                    </Button>
+                    <div className={cn("grid gap-2", onSignIn && "grid-cols-2")}>
+                        <Button size="lg" onClick={next}>
+                            {last ? doneLabel : "بعدی"}
+                        </Button>
+                        {onSignIn && (
+                            <Button asChild size="lg" variant="tinted">
+                                <Link href="/login" prefetch={false} onNavigate={onSignIn}>ورود</Link>
+                            </Button>
+                        )}
+                    </div>
                 </div>
             </div>
         </div>,

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { Check, Loader2, Plus } from "lucide-react"
 import { happy } from "blobatar/expression"
 
@@ -92,7 +93,7 @@ function ReminderStep({ onDone }: { onDone: () => void }) {
     )
 }
 
-export function CategoryOnboarding({ onDone }: { onDone: () => void }) {
+export function CategoryOnboarding({ onDone, showSignIn = false }: { onDone: () => void; showSignIn?: boolean }) {
     const blobName = useBlobName()
     const addCategory = useLogStore((s) => s.addCategory)
     const [items, setItems] = useState(BASE_CATEGORIES)
@@ -144,7 +145,17 @@ export function CategoryOnboarding({ onDone }: { onDone: () => void }) {
 
     return (
         <div className="fixed inset-0 z-[55] flex animate-page-in flex-col bg-background">
-            <div className="no-scrollbar flex-1 overflow-y-auto px-4 pt-[calc(env(safe-area-inset-top)+32px)] pb-6">
+            {showSignIn && (
+                <div className="mx-auto flex w-full max-w-md justify-end px-2 pt-[calc(env(safe-area-inset-top)+8px)]">
+                    <Button asChild variant="plain" className="text-muted-foreground">
+                        <Link href="/login" prefetch={false}>حساب دارم، ورود</Link>
+                    </Button>
+                </div>
+            )}
+            <div className={cn(
+                "no-scrollbar flex-1 overflow-y-auto px-4 pb-6",
+                showSignIn ? "pt-3" : "pt-[calc(env(safe-area-inset-top)+32px)]"
+            )}>
                 <div className="mx-auto max-w-md space-y-8">
                     <header className="flex flex-col items-center text-center">
                         <UserBlob name={blobName} size={80} expression={happy} />

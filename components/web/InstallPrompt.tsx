@@ -175,7 +175,7 @@ export function InstallPrompt({ onDone }: { onDone?: () => void }) {
                         )}
 
                         {onDone && mode !== "native" ? (
-                            <Button size="lg" className="w-full" onClick={close}>ادامه به برنامه</Button>
+                            <Button size="lg" className="w-full" onClick={close}>متوجه شدم</Button>
                         ) : (
                             <Button variant="plain" size="nav" className="mx-auto flex font-medium" onClick={close}>
                                 {mode === "native" ? "بعداً" : "متوجه شدم"}
