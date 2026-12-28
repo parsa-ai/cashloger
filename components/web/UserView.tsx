@@ -1,7 +1,7 @@
 'use client'
 
-import { SubmitEvent, useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { SubmitEvent, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { AtSign, Check, CloudCheck, CloudOff, FileSpreadsheet, KeyRound, Loader2, RefreshCw, Sparkles, Tags, X } from 'lucide-react'
 import { idle, sleepy } from 'blobatar/expression'
 
@@ -232,6 +232,7 @@ export function UserView() {
   const supabase = createClient()
   const { username, email } = useProfile()
   const blobName = useBlobName()
+  const recoveringPassword = useSearchParams().get('reset') === '1'
 
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [usernameOpen, setUsernameOpen] = useState(false)
@@ -247,13 +248,14 @@ export function UserView() {
   const sync = useLogStore((s) => s.sync)
   const reset = useLogStore((s) => s.reset)
 
-  useEffect(() => {
-    // بعد از لینک بازیابی رمز از ایمیل
-    if (new URLSearchParams(window.location.search).get('reset') !== '1') return
-    window.history.replaceState(null, '', '/user')
-    const timer = setTimeout(() => setPasswordOpen(true), 0)
-    return () => clearTimeout(timer)
-  }, [])
+  const handlePasswordOpenChange = (open: boolean) => {
+    setPasswordOpen(open)
+    if (!open && recoveringPassword) {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('reset')
+      window.history.replaceState(null, '', url)
+    }
+  }
 
   const handleSignOut = async () => {
     if (pending > 0 && !confirmSignOut) {
@@ -376,7 +378,7 @@ export function UserView() {
       </Group>
 
       <UsernameSheet open={usernameOpen} onOpenChange={setUsernameOpen} />
-      <PasswordSheet open={passwordOpen} onOpenChange={setPasswordOpen} />
+      <PasswordSheet open={passwordOpen || recoveringPassword} onOpenChange={handlePasswordOpenChange} />
       <ExportSheet open={exportOpen} onOpenChange={setExportOpen} />
       {introOpen && <IntroSlides doneLabel="فهمیدم" onDone={() => setIntroOpen(false)} />}
     </div>
