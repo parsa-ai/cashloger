@@ -40,3 +40,5 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 Enable **IP address forwarding** under **Authentication → Rate Limits** in Supabase and set `SUPABASE_SECRET_KEY` in the server environment to the project's `sb_secret_` key. This gives each client its own Supabase password sign-in rate limit.
 
 Vercel uses `x-vercel-forwarded-for` by default. On another host, set `SUPABASE_TRUSTED_CLIENT_IP_HEADER` to a header your reverse proxy overwrites with a single verified client IP. The app forwards the IP only when that header and the server secret key are available.
+
+For email links that work across devices, set the Supabase **Site URL** to the deployed Cashlog origin. Under **Authentication → Email Templates**, use [confirmation.html](supabase/templates/confirmation.html) for **Confirm sign up** and [recovery.html](supabase/templates/recovery.html) for **Reset password**. The links open a page where users confirm before the one-time token is used. Keep `/auth/callback` allowed for Google sign-in and existing email links.
