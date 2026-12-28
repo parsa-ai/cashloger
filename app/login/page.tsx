@@ -204,14 +204,21 @@ export default function LoginPage() {
   }
 
   const handleForgotPassword = async () => {
-    if (!identifier.includes('@')) return fail('برای بازیابی رمز، ایمیلت رو در کادر بالا بنویس')
+    const target = identifier.trim()
+    if (!target.includes('@')) return fail('برای بازیابی رمز، ایمیلت رو در کادر بالا بنویس')
+    setMessage(null)
     setIsLoading(true)
-    const { error } = await supabase.auth.resetPasswordForEmail(identifier, {
-      redirectTo: authCallbackUrl(window.location.origin, PASSWORD_RESET_PATH, 'recovery'),
-    })
-    setIsLoading(false)
-    if (error) fail(error.message)
-    else setMessage({ text: 'لینک بازیابی رمز به ایمیلت ارسال شد.', tone: 'info' })
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(target, {
+        redirectTo: authCallbackUrl(window.location.origin, PASSWORD_RESET_PATH, 'recovery'),
+      })
+      if (error) return fail(error.message)
+      setMessage({ text: 'اگه حسابی با این ایمیل ثبت شده باشه، لینک بازیابی رو دریافت می‌کنی.', tone: 'info' })
+    } catch {
+      fail('درخواست بازیابی انجام نشد. دوباره امتحان کن.')
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   const messageNode = message && (
