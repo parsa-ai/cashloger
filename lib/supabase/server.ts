@@ -1,13 +1,19 @@
-import { createServerClient, type CookieOptions } from '@supabase/ssr'
+import 'server-only'
+import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 
-export async function createClient() {
+export async function createClient(forwardedIp?: string) {
   const cookieStore = await cookies()
+  const secretKey = process.env.SUPABASE_SECRET_KEY
+  const config = forwardedIp && secretKey?.startsWith('sb_secret_')
+    ? { key: secretKey, headers: { 'Sb-Forwarded-For': forwardedIp } }
+    : { key: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY! }
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    config.key,
     {
+      global: { headers: config.headers },
       cookies: {
         getAll() {
           return cookieStore.getAll()

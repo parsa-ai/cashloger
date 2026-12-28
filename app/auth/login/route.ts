@@ -1,3 +1,4 @@
+import { isIP } from 'node:net'
 import { NextResponse, type NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
@@ -38,9 +39,15 @@ export async function POST(request: NextRequest) {
     email = data.user.email
   }
 
-  const supabase = await createClient()
+  const ipHeader = process.env.SUPABASE_TRUSTED_CLIENT_IP_HEADER ||
+    (process.env.VERCEL === '1' ? 'x-vercel-forwarded-for' : undefined)
+  const clientIp = ipHeader ? request.headers.get(ipHeader)?.trim() : undefined
+  const supabase = await createClient(clientIp && isIP(clientIp) ? clientIp : undefined)
   const { error } = await supabase.auth.signInWithPassword({ email, password })
   if (error) {
+    if (error.status === 429) {
+      return NextResponse.json({ error: 'تعداد تلاش‌ها زیاد است. کمی بعد دوباره امتحان کن.' }, { status: 429 })
+    }
     if (error.message.includes('Email not confirmed')) {
       return NextResponse.json({ error: 'ایمیل هنوز تأیید نشده', code: 'email_not_confirmed' }, { status: 401 })
     }

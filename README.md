@@ -34,3 +34,9 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Auth deployment
+
+Enable **IP address forwarding** under **Authentication → Rate Limits** in Supabase and set `SUPABASE_SECRET_KEY` in the server environment to the project's `sb_secret_` key. This gives each client its own Supabase password sign-in rate limit.
+
+Vercel uses `x-vercel-forwarded-for` by default. On another host, set `SUPABASE_TRUSTED_CLIENT_IP_HEADER` to a header your reverse proxy overwrites with a single verified client IP. The app forwards the IP only when that header and the server secret key are available.
