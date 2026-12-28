@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { PasswordField } from '@/components/ui/password-field'
 import { UserBlob } from '@/components/web/Avatars'
 import { Group } from '@/components/web/Group'
-import { cleanUsername, useUsernameAvailability } from '@/hooks/useUsernameAvailability'
+import { checkUsername, cleanUsername, USERNAME_RE, useUsernameAvailability } from '@/hooks/useUsernameAvailability'
 import { safeReturnPath } from '@/lib/nav'
 import { createClient } from '@/lib/supabase/client'
 import { cn, haptic } from '@/lib/utils'
@@ -115,7 +115,8 @@ export default function LoginPage() {
   }
 
   const handleSignUp = async () => {
-    if (availability === 'invalid') return fail('نام کاربری ۳ تا ۲۰ حرف انگلیسی کوچک، عدد یا _ باشد')
+    if (!USERNAME_RE.test(username)) return fail('نام کاربری ۳ تا ۲۰ حرف انگلیسی کوچک، عدد یا _ باشد')
+    if (availability === 'checking') return
     if (availability === 'taken') return fail('این نام کاربری قبلاً گرفته شده')
 
     const { error, data } = await supabase.auth.signUp({
@@ -123,7 +124,12 @@ export default function LoginPage() {
       password,
       options: { emailRedirectTo: callbackUrl(redirectTo), data: { username } },
     })
-    if (error) throw error
+    if (error) {
+      if (error.status === 500 && await checkUsername(username) === 'taken') {
+        return fail('این نام کاربری قبلاً گرفته شده')
+      }
+      throw error
+    }
 
     if (data.user?.identities?.length === 0) {
       setMode('login')
@@ -347,7 +353,9 @@ export default function LoginPage() {
                     ? 'این نام کاربری گرفته شده'
                     : availability === 'invalid'
                       ? '۳ تا ۲۰ حرف: a-z، عدد یا _'
-                      : ''}
+                       : availability === 'unavailable'
+                         ? 'وضعیت نام کاربری فعلاً مشخص نیست. می‌تونی ثبت‌نام رو امتحان کنی.'
+                         : ''}
                 </p>
               )}
             </div>
@@ -358,7 +366,7 @@ export default function LoginPage() {
           type="submit"
           size="lg"
           className="w-full"
-          disabled={isLoading || (isSignUp && (availability === 'taken' || availability === 'invalid'))}
+          disabled={isLoading || (isSignUp && (availability === 'checking' || availability === 'taken' || availability === 'invalid'))}
         >
           {isLoading && <Loader2 className="animate-spin" />}
           {isSignUp ? 'ساخت حساب' : 'ورود'}

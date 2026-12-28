@@ -5,11 +5,17 @@ import { createClient } from "@/lib/supabase/client"
 
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/
 
-export type Availability = "idle" | "checking" | "free" | "taken" | "invalid"
+export type Availability = "idle" | "checking" | "free" | "taken" | "invalid" | "unavailable"
 
 // فقط حروف مجاز نام کاربری، با حروف کوچک
 export function cleanUsername(value: string) {
     return value.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 20)
+}
+
+export async function checkUsername(username: string) {
+    const { data, error } = await createClient().rpc("username_available", { candidate: username })
+    if (error || typeof data !== "boolean") return "unavailable"
+    return data ? "free" : "taken"
 }
 
 // نام کاربری آزاد است؟ (با کمی تأخیر بعد از تایپ). current = نام فعلی خود کاربر
@@ -21,10 +27,9 @@ export function useUsernameAvailability(username: string, enabled = true, curren
         if (!check) return
         let cancelled = false
         const timer = setTimeout(async () => {
-            const { data, error } = await createClient().rpc("username_available", { candidate: username })
+            const status = await checkUsername(username)
             if (cancelled) return
-            // اگر تابع هنوز روی سرور نیست، سرور موقع ذخیره خودش جلوی تکراری را می‌گیرد
-            setResult({ name: username, status: error || data ? "free" : "taken" })
+            setResult({ name: username, status })
         }, 400)
         return () => {
             cancelled = true
