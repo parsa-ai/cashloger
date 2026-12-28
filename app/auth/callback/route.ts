@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import type { NextRequest } from 'next/server'
-import { safeReturnPath } from '@/lib/nav'
+import { authFailurePath } from '@/lib/auth-links'
+import { PASSWORD_RESET_PATH, safeReturnPath } from '@/lib/nav'
 import { createClient } from '@/lib/supabase/server'
 
 // لینک‌های ایمیل (تأیید ثبت‌نام و بازنشانی رمز) و ورود با گوگل با یک code به اینجا برمی‌گردند؛
@@ -8,7 +9,8 @@ import { createClient } from '@/lib/supabase/server'
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl
   const code = searchParams.get('code')
-  const next = safeReturnPath(searchParams.get('next'))
+  const flow = searchParams.get('flow')
+  const next = flow === 'recovery' ? PASSWORD_RESET_PATH : safeReturnPath(searchParams.get('next'))
 
   if (code) {
     const supabase = await createClient()
@@ -16,9 +18,7 @@ export async function GET(request: NextRequest) {
     if (!error) redirect(next)
   }
 
-  // خطای گوگل (مثلاً لغو ورود) به‌صورت error در آدرس برمی‌گردد
-  const failure = searchParams.has('error') ? 'oauth' : 'link'
-  const login = new URLSearchParams({ error: failure })
-  if (next !== '/') login.set('redirectTo', next)
-  redirect(`/login?${login}`)
+  const emailError = ['otp_expired', 'otp_disabled'].includes(searchParams.get('error_code') ?? '')
+  const legacyOAuthError = !flow && next !== PASSWORD_RESET_PATH && !emailError && searchParams.has('error')
+  redirect(authFailurePath(flow === 'oauth' || legacyOAuthError ? 'oauth' : 'link', next))
 }

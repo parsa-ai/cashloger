@@ -11,7 +11,8 @@ import { PasswordField } from '@/components/ui/password-field'
 import { UserBlob } from '@/components/web/Avatars'
 import { Group } from '@/components/web/Group'
 import { checkUsername, cleanUsername, USERNAME_RE, useUsernameAvailability } from '@/hooks/useUsernameAvailability'
-import { safeReturnPath } from '@/lib/nav'
+import { authCallbackUrl } from '@/lib/auth-links'
+import { PASSWORD_RESET_PATH, safeReturnPath } from '@/lib/nav'
 import { createClient } from '@/lib/supabase/client'
 import { cn, haptic } from '@/lib/utils'
 
@@ -78,9 +79,6 @@ export default function LoginPage() {
 
   const availability = useUsernameAvailability(username, mode === 'signup')
   const supabase = createClient()
-  // لینک‌های ایمیل اول به /auth/callback می‌آیند تا نشست ساخته شود
-  const callbackUrl = (next: string) => `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`
-
   const switchMode = (next: Mode) => {
     haptic()
     setMode(next)
@@ -122,7 +120,7 @@ export default function LoginPage() {
     const { error, data } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: callbackUrl(redirectTo), data: { username } },
+      options: { emailRedirectTo: authCallbackUrl(window.location.origin, redirectTo, 'signup'), data: { username } },
     })
     if (error) {
       if (error.status === 500 && await checkUsername(username) === 'taken') {
@@ -169,7 +167,7 @@ export default function LoginPage() {
         const { error } = await supabase.auth.resend({
           type: 'signup',
           email,
-          options: { emailRedirectTo: callbackUrl(redirectTo) },
+          options: { emailRedirectTo: authCallbackUrl(window.location.origin, redirectTo, 'signup') },
         })
         if (error) throw error
       } else {
@@ -196,7 +194,7 @@ export default function LoginPage() {
     setIsLoading(true)
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: callbackUrl(redirectTo) },
+      options: { redirectTo: authCallbackUrl(window.location.origin, redirectTo, 'oauth') },
     })
     // در صورت موفقیت مرورگر به صفحهٔ گوگل می‌رود و این صفحه دیگر نمی‌ماند
     if (error) {
@@ -209,7 +207,7 @@ export default function LoginPage() {
     if (!identifier.includes('@')) return fail('برای بازیابی رمز، ایمیلت رو در کادر بالا بنویس')
     setIsLoading(true)
     const { error } = await supabase.auth.resetPasswordForEmail(identifier, {
-      redirectTo: callbackUrl('/user?reset=1'),
+      redirectTo: authCallbackUrl(window.location.origin, PASSWORD_RESET_PATH, 'recovery'),
     })
     setIsLoading(false)
     if (error) fail(error.message)

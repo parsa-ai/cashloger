@@ -52,7 +52,8 @@ export async function updateSession(request: NextRequest) {
     return redirect(login)
   }
 
-  if (user && pathname === '/login') {
+  const loginError = request.nextUrl.searchParams.get('error')
+  if (user && pathname === '/login' && loginError !== 'link' && loginError !== 'oauth') {
     const destination = new URL(safeReturnPath(request.nextUrl.searchParams.get('redirectTo')), origin)
     return redirect(isAppView(destination.pathname) ? destination : new URL('/', origin))
   }

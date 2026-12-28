@@ -1,6 +1,6 @@
 import { isIP } from 'node:net'
 import { NextResponse, type NextRequest } from 'next/server'
-import { safeReturnPath } from '@/lib/nav'
+import { authCallbackUrl } from '@/lib/auth-links'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 
@@ -52,12 +52,11 @@ export async function POST(request: NextRequest) {
     }
     if (error.code === 'email_not_confirmed') {
       if (body.resendConfirmation === true) {
-        const callback = new URL('/auth/callback', origin)
-        callback.searchParams.set('next', safeReturnPath(typeof body.redirectTo === 'string' ? body.redirectTo : null))
+        const next = typeof body.redirectTo === 'string' ? body.redirectTo : '/'
         const { error: resendError } = await supabase.auth.resend({
           type: 'signup',
           email,
-          options: { emailRedirectTo: callback.href },
+          options: { emailRedirectTo: authCallbackUrl(origin, next, 'signup') },
         })
         if (resendError) {
           return NextResponse.json({ error: 'ارسال دوبارهٔ ایمیل انجام نشد. کمی بعد دوباره امتحان کن.' }, { status: resendError.status ?? 400 })

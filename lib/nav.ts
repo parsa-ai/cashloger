@@ -27,6 +27,7 @@ export function isAppView(pathname: string) {
 }
 
 export const ACCOUNT_PATH = "/user"
+export const PASSWORD_RESET_PATH = `${ACCOUNT_PATH}?reset=1`
 
 export function safeReturnPath(path: string | null) {
     if (!path?.startsWith("/") || path.startsWith("//") || path.includes("\\")) return "/"
