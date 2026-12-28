@@ -93,15 +93,20 @@ export default function LoginPage() {
     setMessage({ text, tone: 'error' })
   }
 
-  const handleLogin = async () => {
+  const requestLogin = async (resendConfirmation = false) => {
     const res = await fetch('/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identifier, password }),
+      body: JSON.stringify({ identifier, password, resendConfirmation, redirectTo }),
     })
     const body = await res.json().catch(() => ({}))
+    return { res, body }
+  }
+
+  const handleLogin = async () => {
+    const { res, body } = await requestLogin()
+    setCanResend(body.code === 'email_not_confirmed')
     if (!res.ok) {
-      if (body.code === 'email_not_confirmed') setCanResend(identifier.includes('@'))
       fail(body.error ?? 'خطایی رخ داد')
       return
     }
@@ -151,16 +156,31 @@ export default function LoginPage() {
   }
 
   const handleResend = async () => {
-    const target = mode === 'sent' ? email : identifier
+    setMessage(null)
     setIsLoading(true)
-    const { error } = await supabase.auth.resend({
-      type: 'signup',
-      email: target,
-      options: { emailRedirectTo: callbackUrl(redirectTo) },
-    })
-    setIsLoading(false)
-    if (error) fail(error.message)
-    else setMessage({ text: 'ایمیل تأیید دوباره ارسال شد.', tone: 'info' })
+    try {
+      if (mode === 'sent') {
+        const { error } = await supabase.auth.resend({
+          type: 'signup',
+          email,
+          options: { emailRedirectTo: callbackUrl(redirectTo) },
+        })
+        if (error) throw error
+      } else {
+        const { res, body } = await requestLogin(true)
+        if (!res.ok) return fail(body.error ?? 'ارسال دوبارهٔ ایمیل انجام نشد.')
+        if (body.ok) {
+          window.location.replace(redirectTo)
+          return
+        }
+        if (!body.resent) return fail('ارسال دوبارهٔ ایمیل انجام نشد.')
+      }
+      setMessage({ text: 'ایمیل تأیید دوباره ارسال شد.', tone: 'info' })
+    } catch (error) {
+      fail(error instanceof Error ? error.message : 'ارسال دوبارهٔ ایمیل انجام نشد.')
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   // گوگل بعد از ورود با یک code به /auth/callback برمی‌گردد
@@ -231,7 +251,10 @@ export default function LoginPage() {
           name={MASCOT}
           size={96}
           value={password}
-          onValueChange={setPassword}
+          onValueChange={(value) => {
+            setPassword(value)
+            setCanResend(false)
+          }}
           required
           minLength={6}
           disabled={isLoading}
@@ -304,7 +327,10 @@ export default function LoginPage() {
                       dir="ltr"
                       placeholder="نام کاربری یا ایمیل"
                       value={identifier}
-                      onChange={(e) => setIdentifier(e.target.value)}
+                      onChange={(e) => {
+                        setIdentifier(e.target.value)
+                        setCanResend(false)
+                      }}
                       required
                       disabled={isLoading}
                       autoComplete="username"

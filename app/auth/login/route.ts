@@ -1,5 +1,6 @@
 import { isIP } from 'node:net'
 import { NextResponse, type NextRequest } from 'next/server'
+import { safeReturnPath } from '@/lib/nav'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 
@@ -9,7 +10,8 @@ const INVALID = 'نام کاربری/ایمیل یا رمز عبور اشتبا�
 // تا ایمیل کاربران هیچ‌وقت از طریق API قابل خواندن نباشد.
 export async function POST(request: NextRequest) {
   const host = request.headers.get('host') ?? request.nextUrl.host
-  if (request.headers.get('origin') !== `${request.nextUrl.protocol}//${host}`) {
+  const origin = `${request.nextUrl.protocol}//${host}`
+  if (request.headers.get('origin') !== origin) {
     return NextResponse.json({ error: 'درخواست ورود نامعتبر است' }, { status: 403 })
   }
   const contentType = request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase()
@@ -48,10 +50,23 @@ export async function POST(request: NextRequest) {
     if (error.status === 429) {
       return NextResponse.json({ error: 'تعداد تلاش‌ها زیاد است. کمی بعد دوباره امتحان کن.' }, { status: 429 })
     }
-    if (error.message.includes('Email not confirmed')) {
+    if (error.code === 'email_not_confirmed') {
+      if (body.resendConfirmation === true) {
+        const callback = new URL('/auth/callback', origin)
+        callback.searchParams.set('next', safeReturnPath(typeof body.redirectTo === 'string' ? body.redirectTo : null))
+        const { error: resendError } = await supabase.auth.resend({
+          type: 'signup',
+          email,
+          options: { emailRedirectTo: callback.href },
+        })
+        if (resendError) {
+          return NextResponse.json({ error: 'ارسال دوبارهٔ ایمیل انجام نشد. کمی بعد دوباره امتحان کن.' }, { status: resendError.status ?? 400 })
+        }
+        return NextResponse.json({ resent: true })
+      }
       return NextResponse.json({ error: 'ایمیل هنوز تأیید نشده', code: 'email_not_confirmed' }, { status: 401 })
     }
-    if (error.message.includes('Invalid login credentials')) {
+    if (error.code === 'invalid_credentials') {
       return NextResponse.json({ error: INVALID }, { status: 401 })
     }
     return NextResponse.json({ error: error.message }, { status: error.status ?? 400 })
