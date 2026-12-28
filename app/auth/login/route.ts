@@ -7,6 +7,15 @@ const INVALID = 'نام کاربری/ایمیل یا رمز عبور اشتبا�
 // ورود با نام کاربری یا ایمیل. نام کاربری اینجا (سمت سرور) به ایمیل تبدیل می‌شود
 // تا ایمیل کاربران هیچ‌وقت از طریق API قابل خواندن نباشد.
 export async function POST(request: NextRequest) {
+  const host = request.headers.get('host') ?? request.nextUrl.host
+  if (request.headers.get('origin') !== `${request.nextUrl.protocol}//${host}`) {
+    return NextResponse.json({ error: 'درخواست ورود نامعتبر است' }, { status: 403 })
+  }
+  const contentType = request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase()
+  if (contentType !== 'application/json') {
+    return NextResponse.json({ error: 'فرمت درخواست ورود نامعتبر است' }, { status: 415 })
+  }
+
   const body = await request.json().catch(() => null)
   const identifier = typeof body?.identifier === 'string' ? body.identifier.trim() : ''
   const password = typeof body?.password === 'string' ? body.password : ''
