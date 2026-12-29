@@ -154,7 +154,7 @@ function GoalBreakdown({ goal, cash }: { goal: Goal; cash: number }) {
     )
 }
 
-// واریز و برداشت هدف از یک جا: منبع نقد (از موجودی ماه) یا یکی از صندوق‌ها (کنار گذاشتن بخشی از آن)
+// واریز و برداشت هدف از یک جا: منبع نقد یا یکی از صندوق‌ها (کنار گذاشتن بخشی از آن)
 function GoalMoney({ goal, cash, saved }: { goal: Goal; cash: number; saved: number }) {
     const unit = useMoneyUnit()
     const boxes = useLogStore((s) => s.boxes)
@@ -228,10 +228,10 @@ function GoalMoney({ goal, cash, saved }: { goal: Goal; cash: number; saved: num
     if (!box) {
         footer =
             kind === "in"
-                ? "از موجودی ماه کم می‌شود و در تراکنش‌ها دیده می‌شود."
+                ? "از موجودی نقدی کم می‌شود و در تراکنش‌ها دیده می‌شود."
                 : base > cash
                   ? `نقد این هدف ${formatMoney(cash, unit)} ${unit.label} است.`
-                  : "به موجودی ماه برمی‌گردد."
+                  : "به موجودی نقدی برمی‌گردد."
     } else if (kind === "in") {
         footer =
             free === 0

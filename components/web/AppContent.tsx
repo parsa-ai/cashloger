@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect } from "react"
 import { usePathname } from "next/navigation"
 
 import { AppHeader } from "@/components/web/AppHeader"
@@ -14,11 +15,36 @@ import { SwipeNav } from "@/components/web/SwipeNav"
 import { TabBar } from "@/components/web/TabBar"
 import { TransactionSheetHost } from "@/components/web/TransactionSheet"
 import { ACCOUNT_PATH, isAppView } from "@/lib/nav"
+import useDateStore from "@/store/useYearStore"
 
 function AppFrame({ children }: { children: React.ReactNode }) {
     const pathname = usePathname()
     const { isGuest } = useProfile()
     const accountLocked = isGuest && pathname === ACCOUNT_PATH
+
+    useEffect(() => {
+        const { refreshToday } = useDateStore.getState()
+        let timer: ReturnType<typeof setTimeout>
+        const updateDay = () => {
+            clearTimeout(timer)
+            refreshToday()
+            const now = new Date()
+            const midnight = new Date(now)
+            midnight.setHours(24, 0, 0, 0)
+            timer = setTimeout(updateDay, midnight.getTime() - now.getTime())
+        }
+        updateDay()
+        window.addEventListener("pageshow", updateDay)
+        window.addEventListener("focus", updateDay)
+        document.addEventListener("visibilitychange", updateDay)
+        return () => {
+            clearTimeout(timer)
+            window.removeEventListener("pageshow", updateDay)
+            window.removeEventListener("focus", updateDay)
+            document.removeEventListener("visibilitychange", updateDay)
+        }
+    }, [])
+
     const frame = (
         <div className="flex min-h-app flex-col">
             <AppHeader />

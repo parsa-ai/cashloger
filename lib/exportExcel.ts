@@ -1,3 +1,4 @@
+import { summarizeCashFlow } from "@/lib/balance"
 import { oklchToHex, UNCATEGORIZED_COLOR } from "@/lib/palette"
 import { MoneyUnit, toUnit, unitDecimals } from "@/lib/money"
 import { Box, Category, Goal, LogEntry } from "@/lib/types"
@@ -105,29 +106,27 @@ export async function exportToExcel(
         { header: `درآمد (${unit.label})`, key: "income", width: 16, style: { numFmt: MONEY_FORMAT } },
         { header: `هزینه (${unit.label})`, key: "cost", width: 16, style: { numFmt: MONEY_FORMAT } },
         { header: `پس‌انداز (${unit.label})`, key: "saved", width: 16, style: { numFmt: MONEY_FORMAT } },
-        { header: `مانده (${unit.label})`, key: "balance", width: 16, style: { numFmt: MONEY_FORMAT } },
+        { header: `خالص ماه (${unit.label})`, key: "net", width: 20, style: { numFmt: MONEY_FORMAT } },
     ]
-    const months = new Map<string, { label: string; income: number; cost: number; saved: number }>()
+    const months = new Map<string, { label: string; entries: LogEntry[] }>()
     for (const entry of sorted) {
         const { year, month } = getPersianYearMonth(entry.date)
         const key = `${year}-${month}`
-        const item = months.get(key) ?? { label: persianMonthName(entry.date), income: 0, cost: 0, saved: 0 }
-        if (entry.goal) item.saved += entry.mode === "decrease" ? entry.visitors : -entry.visitors
-        else if (entry.mode === "increase") item.income += entry.visitors
-        else item.cost += entry.visitors
+        const item = months.get(key) ?? { label: persianMonthName(entry.date), entries: [] }
+        item.entries.push(entry)
         months.set(key, item)
     }
     for (const item of months.values()) {
-        const balance = item.income - item.cost - item.saved
+        const { income, costs, saved, net } = summarizeCashFlow(item.entries)
         const row = monthSheet.addRow({
             month: item.label,
-            income: money(item.income),
-            cost: money(item.cost),
-            saved: money(item.saved),
-            balance: money(balance),
+            income: money(income),
+            cost: money(costs),
+            saved: money(saved),
+            net: money(net),
         })
-        formatMoneyCells(row, ["income", "cost", "saved", "balance"])
-        row.getCell("balance").font = { bold: true, color: { argb: balance >= 0 ? "FF1E8E4E" : "FFC0392B" } }
+        formatMoneyCells(row, ["income", "cost", "saved", "net"])
+        row.getCell("net").font = { bold: true, color: { argb: net >= 0 ? "FF1E8E4E" : "FFC0392B" } }
     }
     styleHeader(monthSheet)
 

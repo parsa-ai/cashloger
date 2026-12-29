@@ -85,9 +85,10 @@ function ProfileChip() {
 
 // انتخاب ماه شمسی در هدر: ‹ مهر ۱۴۰۵ ›؛ لمس اسم ماه به ماه جاری برمی‌گردد
 function MonthPicker() {
-    const date = useDateStore((s) => s.date) || new Date()
+    const date = useDateStore((s) => s.date)
+    const today = useDateStore((s) => s.today)
     const setDate = useDateStore((s) => s.setDate)
-    const isCurrent = isSamePersianMonth(date, new Date())
+    const isCurrent = isSamePersianMonth(date, today)
 
     const go = (months: number) => {
         haptic()

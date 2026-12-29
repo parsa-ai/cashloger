@@ -1,13 +1,26 @@
-import {create} from 'zustand';
+import { create } from "zustand"
+
+import { isSameDay, isSamePersianMonth } from "@/lib/utils"
 
 interface DateStore {
-  date: Date|undefined;
-  setDate: (newDate: Date) => void;
+    today: Date
+    date: Date
+    setDate: (date: Date) => void
+    refreshToday: () => void
 }
 
-const useDateStore = create<DateStore>((set) => ({
-  date: new Date(), 
-  setDate: (newDate: Date) => set({ date: newDate }), 
-}));
+const today = new Date()
 
-export default useDateStore;
+const useDateStore = create<DateStore>((set) => ({
+    today,
+    date: today,
+    setDate: (date) => set({ date }),
+    refreshToday: () => set((state) => {
+        const now = new Date()
+        if (isSameDay(state.today, now)) return state
+        // انتخاب ماه جاری روز را دنبال می‌کند. ماه تاریخی انتخاب‌شده سر جایش می‌ماند.
+        return { today: now, date: isSamePersianMonth(state.date, state.today) ? now : state.date }
+    }),
+}))
+
+export default useDateStore

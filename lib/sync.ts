@@ -379,7 +379,7 @@ interface Snapshot {
     goals?: Goal[]
     boxes?: Box[]
     boxEntries?: BoxEntry[]
-    queue: Op[]
+    queue: (Op | { type: "balance.upsert" | "balance.delete" })[]
     lastSyncedAt: number | null
 }
 
@@ -395,8 +395,11 @@ export function loadSnapshot(userId: string) {
             goals: (snapshot.goals ?? []).map((g) => ({ ...g, holdings: g.holdings ?? [] })),
             boxes: (snapshot.boxes ?? []).map(normalizeBox),
             boxEntries: snapshot.boxEntries ?? [],
-            // عملیات صندوق با قیمت ثابت (نسخهٔ قبل) دیگر با جدول جور نیست
-            queue: snapshot.queue.filter((op) => op.type !== "box.upsert" || !("amount" in op.row)),
+            // تغییرات موجودی اولیه و صندوق‌های قدیمی با قیمت ثابت دیگر همگام نمی‌شوند.
+            queue: snapshot.queue.filter((op): op is Op => {
+                if (op.type === "balance.upsert" || op.type === "balance.delete") return false
+                return op.type !== "box.upsert" || !("amount" in op.row)
+            }),
             lastSyncedAt: snapshot.lastSyncedAt,
         }
     } catch {

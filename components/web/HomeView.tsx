@@ -10,9 +10,10 @@ import { buildChartItems, CategoryBreakdown, SpendingChart } from "@/components/
 import { CategoryAvatar } from "@/components/web/Avatars"
 import { Group, Row } from "@/components/web/Group"
 import { SegmentedControl } from "@/components/web/SegmentedControl"
+import { cashBalanceAtMonth, summarizeCashFlow } from "@/lib/balance"
 import { formatMoney } from "@/lib/money"
 import { Category, LogEntry, LogKind } from "@/lib/types"
-import { cn, haptic } from "@/lib/utils"
+import { cn, haptic, isSamePersianMonth } from "@/lib/utils"
 import { useBoxByEntry, useCategoriesByUsage, useMonthEntries } from "@/store/selectors"
 import { useLogStore } from "@/store/useChartStore"
 import { useUiStore } from "@/store/useUiStore"
@@ -52,22 +53,38 @@ function Stat({ label, value, kind }: { label: string; value: number; kind: LogK
 }
 
 
-// موجودی = درآمد − هزینه − آنچه به اهداف پس‌انداز رفته
-function SummaryCard({ income, costs, saved }: { income: number; costs: number; saved: number }) {
+function SummaryCard({ income, costs, saved, net, balance, isCurrent }:
+    ReturnType<typeof summarizeCashFlow> & { balance: number; isCurrent: boolean }) {
     const unit = useMoneyUnit()
-    const balance = income - costs - saved
 
     return (
         <section className="overflow-hidden rounded-xl bg-card">
             <div className="px-4 pt-4 pb-3">
-                <p className={cn("mt-0.5 text-[34px] leading-tight font-bold", balance < 0 ? "text-destructive" : "text-success")}>
+                <h2 className="text-[14px] font-medium text-muted-foreground">
+                    {isCurrent ? "موجودی نقدی ثبت‌شده" : "موجودی پایان ماه"}
+                </h2>
+                <p className={cn("mt-1 text-[34px] leading-tight font-bold", balance < 0 && "text-destructive")}>
                     <AnimatedNumber value={balance} />
                     <span className="ms-1.5 text-[15px] font-medium text-muted-foreground">{unit.label}</span>
                 </p>
             </div>
             <div className="grid grid-cols-2 border-t border-separator [&>:first-child]:border-e [&>:first-child]:border-separator">
-                <Stat label="درآمد" value={income} kind="income" />
-                <Stat label="هزینه" value={costs} kind="cost" />
+                <Stat label="درآمد ماه" value={income} kind="income" />
+                <Stat label="هزینهٔ ماه" value={costs} kind="cost" />
+            </div>
+            <div className="space-y-1 border-t border-separator px-4 py-3 text-[14px]">
+                {saved !== 0 && (
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-muted-foreground">
+                        <span>{saved > 0 ? "انتقال خالص به پس‌انداز" : "برداشت خالص از پس‌انداز"}</span>
+                        <span className="num">{formatMoney(Math.abs(saved), unit)} {unit.label}</span>
+                    </div>
+                )}
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                    <span>خالص ماه</span>
+                    <span className="font-semibold text-foreground">
+                        <AnimatedNumber value={net} /> {unit.label}
+                    </span>
+                </div>
             </div>
         </section>
     )
@@ -174,22 +191,14 @@ export function HomeView() {
 
     const isLoading = useLogStore((s) => s.isLoading)
     const categories = useLogStore((s) => s.categories)
-    const date = useDateStore((s) => s.date) || new Date()
+    const allEntries = useLogStore((s) => s.entries)
+    const date = useDateStore((s) => s.date)
+    const today = useDateStore((s) => s.today)
     const entries = useMonthEntries(date)
     const boxByEntry = useBoxByEntry()
 
-    // خرید صندوق (طلا، دلار، …) تراکنش هزینه و فروشش تراکنش درآمد است و مثل بقیه جمع می‌شود
-    const { income, costs, saved } = useMemo(() => {
-        let income = 0
-        let costs = 0
-        let saved = 0
-        for (const entry of entries) {
-            if (entry.goal) saved += entry.mode === "decrease" ? entry.visitors : -entry.visitors
-            else if (entry.mode === "increase") income += entry.visitors
-            else costs += entry.visitors
-        }
-        return { income, costs, saved }
-    }, [entries])
+    const cashFlow = useMemo(() => summarizeCashFlow(entries), [entries])
+    const balance = useMemo(() => cashBalanceAtMonth(allEntries, date, today), [allEntries, date, today])
 
     const items = useMemo(
         () => buildChartItems(entries, categories.filter((c) => c.kind === kind), kind === "cost", boxByEntry),
@@ -201,7 +210,7 @@ export function HomeView() {
     return (
         <div className="space-y-6 pt-2">
             <div className="space-y-6">
-                <SummaryCard income={income} costs={costs} saved={saved} />
+                <SummaryCard {...cashFlow} balance={balance} isCurrent={isSamePersianMonth(date, today)} />
                 <SegmentedControl
                     value={kind}
                     onChange={setKind}
