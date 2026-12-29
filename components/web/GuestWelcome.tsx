@@ -97,7 +97,7 @@ export function GuestWelcome({ children }: { children: React.ReactNode }) {
     }, [savedStep])
 
     switch (activeStep) {
-        case "install": return <div className="min-h-dvh"><InstallPrompt onDone={finishInstall} /></div>
+        case "install": return <div className="min-h-app"><InstallPrompt onDone={finishInstall} /></div>
         case "intro": return <IntroSlides doneLabel="ادامه" onDone={finishIntro} onSignIn={saveIntroCompletion} />
         case "categories": return <CategoryOnboarding showSignIn onDone={() => advance("sign-in")} />
         case "sign-in":
@@ -107,7 +107,7 @@ export function GuestWelcome({ children }: { children: React.ReactNode }) {
                 {activeStep === "sign-in" && <GuestSignInPrompt onDone={() => advance("done")} />}
             </>
         )
-        default: return <div className="min-h-dvh" />
+        default: return <div className="min-h-app" />
     }
 }
 

@@ -137,7 +137,7 @@ function DataLoader({ children }: { children: React.ReactNode }) {
     }, [session])
 
     if (userId === undefined || storeUserId !== userId) {
-        return <AppLoading className="min-h-dvh" />
+        return <AppLoading className="min-h-app" />
     }
 
     return (

@@ -35,7 +35,7 @@ export default async function ConfirmEmailPage({ searchParams }: { searchParams:
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center px-4 py-8">
+    <main className="flex min-h-app items-center justify-center px-4 py-8">
       <form action={confirm} className="w-full max-w-sm space-y-5 text-center">
         <h1 className="text-[24px] font-bold">{recovery ? 'بازیابی رمز عبور' : 'تأیید ایمیل'}</h1>
         <p className="text-[15px] leading-7 text-muted-foreground">

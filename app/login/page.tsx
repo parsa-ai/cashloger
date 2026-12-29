@@ -71,7 +71,7 @@ function GoogleIcon() {
 
 function LoginLayout({ children }: { children: React.ReactNode }) {
   return (
-    <main className="flex min-h-dvh flex-col items-center px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
+    <main className="flex min-h-app flex-col items-center px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
       <div className="flex w-full max-w-sm justify-end">
         <Button asChild variant="ghost" className="px-3 text-[13px] font-medium text-muted-foreground hover:text-foreground">
           <Link href="/" prefetch={false} aria-label="ادامه به‌عنوان مهمان">ادامه با مهمان</Link>

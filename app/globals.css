@@ -181,10 +181,20 @@
   /* حس برنامه: بدون کشیدگی صفحه، بدون انتخاب متن، بدون زوم با دوبار لمس */
   html,
   body {
+    min-height: var(--app-viewport-height);
     overscroll-behavior: none;
   }
 
   html {
+    --app-viewport-height: 100vh;
+    @supports (height: 100dvh) {
+      --app-viewport-height: 100dvh;
+    }
+    /* وب‌کیت گاهی ارتفاع پویا را در برنامهٔ نصب‌شده کوتاه‌تر گزارش می‌کند. */
+    @media (display-mode: standalone) {
+      --app-viewport-height: 100vh;
+    }
+    background-color: var(--background);
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
     touch-action: manipulation;
@@ -214,6 +224,10 @@
   .num {
     font-variant-numeric: tabular-nums;
   }
+}
+
+@utility min-h-app {
+  min-height: var(--app-viewport-height);
 }
 
 /* شیشهٔ مات به سبک اپل برای هدر و نوار تب شناور */
