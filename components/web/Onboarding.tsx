@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { Check, Loader2, Plus } from "lucide-react"
+import { Check, Loader2 } from "lucide-react"
 import { happy } from "blobatar/expression"
 
 import { Button } from "@/components/ui/button"
@@ -10,7 +10,6 @@ import { UserBlob } from "@/components/web/Avatars"
 import { ReminderPicker, applyReminders, pushStatusHint } from "@/components/web/Reminders"
 import { useBlobName } from "@/components/web/ProfileProvider"
 import { BASE_CATEGORIES, BaseCategory, MIN_ONBOARDING_CATEGORIES } from "@/lib/categories"
-import { suggestColor } from "@/lib/palette"
 import { pushStatus } from "@/lib/push"
 import { DEFAULT_REMINDERS } from "@/lib/reminders"
 import { LogKind } from "@/lib/types"
@@ -96,15 +95,20 @@ function ReminderStep({ onDone }: { onDone: () => void }) {
 export function CategoryOnboarding({ onDone, showSignIn = false }: { onDone: () => void; showSignIn?: boolean }) {
     const blobName = useBlobName()
     const addCategory = useLogStore((s) => s.addCategory)
-    const [items, setItems] = useState(BASE_CATEGORIES)
     const [selected, setSelected] = useState<Set<string>>(new Set())
 
-    // از هر نوع جدا حداقل MIN_ONBOARDING_CATEGORIES دسته لازم است
-    const countOf = (kind: LogKind) => [...selected].filter((k) => k.startsWith(`${kind}:`)).length
-    const missing = (kind: LogKind) => Math.max(0, MIN_ONBOARDING_CATEGORIES - countOf(kind))
+    const selectedCategories = BASE_CATEGORIES.filter((c) => selected.has(keyOf(c)))
+    const missing = (kind: LogKind) => Math.max(
+        0,
+        MIN_ONBOARDING_CATEGORIES[kind] - selectedCategories.filter((c) => c.kind === kind).length
+    )
     const remaining = { cost: missing("cost"), income: missing("income") }
     const ready = remaining.cost === 0 && remaining.income === 0
-    const fa = (n: number) => n.toLocaleString("fa-IR")
+    const fa = (count: number) => count.toLocaleString("fa-IR")
+    const remainingLabel = [
+        remaining.cost > 0 && `${fa(remaining.cost)} دستهٔ هزینه`,
+        remaining.income > 0 && `${fa(remaining.income)} دستهٔ درآمد`,
+    ].filter(Boolean).join(" و ")
 
     const toggle = (c: BaseCategory) => {
         haptic()
@@ -114,24 +118,9 @@ export function CategoryOnboarding({ onDone, showSignIn = false }: { onDone: () 
         setSelected(next)
     }
 
-    const addCustom = (kind: LogKind, label: string) => {
-        const trimmed = label.trim()
-        if (!trimmed) return
-        const existing = items.find((c) => c.kind === kind && c.label === trimmed)
-        const item = existing ?? {
-            kind,
-            label: trimmed,
-            color: suggestColor(items.filter((c) => c.kind === kind && selected.has(keyOf(c))).map((c) => c.color)),
-        }
-        if (!existing) setItems([...items, item])
-        setSelected(new Set(selected).add(keyOf(item)))
-        haptic()
-    }
-
     const finish = () => {
         if (!ready) return
-        for (const c of items) {
-            if (!selected.has(keyOf(c))) continue
+        for (const c of selectedCategories) {
             try {
                 addCategory(c.kind, c.label, c.color)
             } catch {
@@ -163,7 +152,7 @@ export function CategoryOnboarding({ onDone, showSignIn = false }: { onDone: () 
                         <p className="mt-1.5 text-[15px] leading-6 text-muted-foreground">
                             دسته‌هایی که به کارت میاد رو انتخاب کن.
                             <br />
-                            بعداً هم می‌تونی عوضشون کنی.
+                            بعداً می‌تونی از بخش «دسته‌بندی‌ها» در تنظیمات یا تب «امکانات» دستهٔ شخصی اضافه کنی.
                         </p>
                     </header>
 
@@ -172,7 +161,7 @@ export function CategoryOnboarding({ onDone, showSignIn = false }: { onDone: () 
                             <div className="mb-2.5 flex items-center justify-between gap-2 px-1 text-[13px] text-muted-foreground">
                                 <h2 className="font-medium">{kind === "cost" ? "هزینه‌ها" : "درآمدها"}</h2>
                                 <p role="status" className="num flex items-center gap-1">
-                                    {remaining[kind] > 0 ? `حداقل ${fa(remaining[kind])} مورد دیگر انتخاب کنید.` : (
+                                    {remaining[kind] > 0 ? `حداقل ${fa(remaining[kind])} مورد دیگه انتخاب کن.` : (
                                         <>
                                             <Check aria-hidden className="size-4 shrink-0 text-success" strokeWidth={2.5} />
                                             <span className="sr-only">حداقل انتخاب‌ها کامل شد. </span>
@@ -182,7 +171,7 @@ export function CategoryOnboarding({ onDone, showSignIn = false }: { onDone: () 
                                 </p>
                             </div>
                             <div className="flex flex-wrap gap-2">
-                                {items
+                                {BASE_CATEGORIES
                                     .filter((c) => c.kind === kind)
                                     .map((c) => {
                                         const on = selected.has(keyOf(c))
@@ -207,7 +196,6 @@ export function CategoryOnboarding({ onDone, showSignIn = false }: { onDone: () 
                                             </button>
                                         )
                                     })}
-                                <CustomChip onAdd={(label) => addCustom(kind, label)} />
                             </div>
                         </section>
                     ))}
@@ -217,58 +205,10 @@ export function CategoryOnboarding({ onDone, showSignIn = false }: { onDone: () 
             <div className="border-t border-separator bg-background px-4 pt-3 pb-[max(env(safe-area-inset-bottom),16px)]">
                 <div className="mx-auto max-w-md">
                     <Button size="lg" className="w-full" disabled={!ready} onClick={finish}>
-                        {ready ? "شروع" : `${[
-                            remaining.cost && `${fa(remaining.cost)} هزینه`,
-                            remaining.income && `${fa(remaining.income)} درآمد`,
-                        ].filter(Boolean).join(" و ")} دیگر انتخاب کن`}
+                        {ready ? "شروع" : `${remainingLabel} دیگه انتخاب کن`}
                     </Button>
                 </div>
             </div>
         </div>
-    )
-}
-
-// تراشهٔ «دستهٔ دیگر» که با لمس به فیلد نوشتن تبدیل می‌شود
-function CustomChip({ onAdd }: { onAdd: (label: string) => void }) {
-    const [editing, setEditing] = useState(false)
-    const [value, setValue] = useState("")
-
-    const commit = () => {
-        if (value.trim()) onAdd(value)
-        setValue("")
-        setEditing(false)
-    }
-
-    if (!editing) {
-        return (
-            <button
-                type="button"
-                onClick={() => setEditing(true)}
-                className="press flex h-10 items-center gap-1.5 rounded-full border border-dashed border-primary/40 ps-3 pe-4 text-[15px] text-primary"
-            >
-                <Plus className="size-4" />
-                دستهٔ دیگر
-            </button>
-        )
-    }
-
-    return (
-        <input
-            autoFocus
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            onBlur={commit}
-            onKeyDown={(e) => {
-                if (e.key === "Enter") commit()
-                if (e.key === "Escape") {
-                    setValue("")
-                    setEditing(false)
-                }
-            }}
-            maxLength={40}
-            enterKeyHint="done"
-            placeholder="اسم دسته"
-            className="h-10 w-36 rounded-full bg-card px-4 text-[16px] outline-none ring-2 ring-primary/40 placeholder:text-muted-foreground/70"
-        />
     )
 }

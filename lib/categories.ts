@@ -33,5 +33,5 @@ export const BASE_CATEGORIES: BaseCategory[] = [
     { kind: "income", label: "سایر", color: swatch(0) },
 ]
 
-// کمینهٔ دسته‌های هر نوع (هزینه و درآمد، جدا) در شروع کار
-export const MIN_ONBOARDING_CATEGORIES = 3
+// کمینهٔ دسته‌های هر نوع در شروع کار
+export const MIN_ONBOARDING_CATEGORIES = { cost: 3, income: 1 }
