@@ -51,8 +51,9 @@ function DialogContent({
   className,
   children,
   hasDescription = false,
+  bottomSheet = false,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & { hasDescription?: boolean }) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> & { hasDescription?: boolean; bottomSheet?: boolean }) {
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -64,7 +65,7 @@ function DialogContent({
         className={cn(
           "fixed z-50 flex w-full flex-col bg-background outline-none",
           "inset-x-0 bottom-0 max-h-[94dvh] rounded-t-2xl safe-bottom will-change-transform data-[state=open]:animate-sheet-in data-[state=closed]:animate-sheet-out",
-          "sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[85dvh] sm:max-w-md sm:rounded-2xl sm:pb-4 sm:shadow-float sm:data-[state=open]:animate-in sm:data-[state=open]:fade-in-0 sm:data-[state=open]:zoom-in-[0.97] sm:data-[state=open]:duration-200 sm:data-[state=closed]:animate-out sm:data-[state=closed]:fade-out-0 sm:data-[state=closed]:zoom-out-[0.97] sm:data-[state=closed]:duration-150",
+          bottomSheet ? "sm:mx-auto sm:max-w-lg" : "sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[85dvh] sm:max-w-md sm:rounded-2xl sm:pb-4 sm:shadow-float sm:data-[state=open]:animate-in sm:data-[state=open]:fade-in-0 sm:data-[state=open]:zoom-in-[0.97] sm:data-[state=open]:duration-200 sm:data-[state=closed]:animate-out sm:data-[state=closed]:fade-out-0 sm:data-[state=closed]:zoom-out-[0.97] sm:data-[state=closed]:duration-150",
           className
         )}
         {...props}
@@ -82,12 +83,14 @@ function DialogNav({
   action,
   center,
   className,
+  closeLabel = "انصراف",
 }: {
   title: React.ReactNode
   // به‌جای عنوان، کنترلی وسط نوار (عنوان برای صفحه‌خوان می‌ماند)
   center?: React.ReactNode
   action?: React.ReactNode
   className?: string
+  closeLabel?: string
 }) {
   return (
     <div className={cn("grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4", className)}>
@@ -102,7 +105,7 @@ function DialogNav({
         <DialogPrimitive.Title className="truncate text-[17px] font-semibold">{title}</DialogPrimitive.Title>
       )}
       <DialogPrimitive.Close
-        aria-label="انصراف"
+        aria-label={closeLabel}
         className="press inline-flex size-9 items-center justify-center justify-self-end rounded-full bg-fill text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
       >
         <X className="size-[18px]" />

@@ -17,12 +17,14 @@ export function TransactionRow({
     goal,
     box,
     showDate,
+    readOnly = false,
 }: {
     entry: LogEntry
     category?: Category
     goal?: Goal
     box?: Box
     showDate?: boolean
+    readOnly?: boolean
 }) {
     const unit = useMoneyUnit()
     const openEdit = useUiStore((s) => s.openEdit)
@@ -38,10 +40,11 @@ export function TransactionRow({
     const when = showDate
         ? entry.date.toLocaleDateString("fa-IR", { day: "numeric", month: "long" })
         : entry.date.toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })
+    const subtitle = entry.description ? `${entry.description} · ${when}` : when
 
     return (
         <Row
-            onClick={() => {
+            onClick={readOnly ? undefined : () => {
                 haptic()
                 if (entry.goal) {
                     navigate("/goals")
@@ -60,7 +63,7 @@ export function TransactionRow({
                 )
             }
             title={label}
-            subtitle={entry.description ? `${entry.description} · ${when}` : when}
+            subtitle={readOnly ? <span className="block whitespace-normal wrap-break-word">{subtitle}</span> : subtitle}
             trailing={
                 <span className={cn("num text-[15px] font-semibold", isIncome && "text-success")}>
                     {isIncome ? "+" : "−"}

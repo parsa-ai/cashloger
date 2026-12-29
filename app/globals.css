@@ -272,6 +272,28 @@
   padding-top: env(safe-area-inset-top);
 }
 
+.budget-card-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: scale(1);
+  transition: grid-template-rows 240ms var(--ease-ios), opacity 220ms ease-out, transform 240ms var(--ease-ios);
+}
+
+.budget-card-slot[data-exiting] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: scale(0.97);
+}
+
+@starting-style {
+  .budget-card-slot {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 1ms !important;

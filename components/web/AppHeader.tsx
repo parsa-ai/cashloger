@@ -3,17 +3,17 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ChevronLeft, ChevronRight, LogIn } from "lucide-react"
+import { ChevronRight, LogIn } from "lucide-react"
 import { sleepy } from "blobatar/expression"
 
 import { UserBlob } from "@/components/web/Avatars"
+import { MonthPicker } from "@/components/web/MonthPicker"
 import { NavLink } from "@/components/web/NavLink"
 import { PAGE_GUIDES } from "@/components/web/PageInfo"
 import { useBlobName, useProfile } from "@/components/web/ProfileProvider"
-import { navigate, tabIndex, TOOLS_PATH } from "@/lib/nav"
-import { cn, formatMonthTitle, haptic, isSamePersianMonth, shiftPersianMonth } from "@/lib/utils"
+import { BUDGETS_PATH, navigate, tabIndex, TOOLS_PATH } from "@/lib/nav"
+import { haptic } from "@/lib/utils"
 import { useLogStore } from "@/store/useChartStore"
-import useDateStore from "@/store/useYearStore"
 
 // صفحهٔ بالادستی هر صفحهٔ داخلی، وقتی تاریخچه‌ای برای برگشت نیست
 const PARENTS: Record<string, string> = {
@@ -21,6 +21,7 @@ const PARENTS: Record<string, string> = {
     "/categories": TOOLS_PATH,
     "/goals": TOOLS_PATH,
     "/boxes": TOOLS_PATH,
+    [BUDGETS_PATH]: TOOLS_PATH,
 }
 
 // «در حال ارسال» فقط اگر بیش از یک لحظه طول بکشد، تا با هر ثبت چشمک نزند
@@ -83,53 +84,6 @@ function ProfileChip() {
     )
 }
 
-// انتخاب ماه شمسی در هدر: ‹ مهر ۱۴۰۵ ›؛ لمس اسم ماه به ماه جاری برمی‌گردد
-function MonthPicker() {
-    const date = useDateStore((s) => s.date)
-    const today = useDateStore((s) => s.today)
-    const setDate = useDateStore((s) => s.setDate)
-    const isCurrent = isSamePersianMonth(date, today)
-
-    const go = (months: number) => {
-        haptic()
-        setDate(shiftPersianMonth(date, months))
-    }
-
-    return (
-        <div className="glass pointer-events-auto flex h-11 max-w-full min-w-0 items-center justify-self-end rounded-full px-1">
-            <button type="button" onClick={() => go(-1)} aria-label="ماه قبل" className="press grid h-9 w-8 shrink-0 place-items-center text-primary min-[375px]:w-9">
-                <ChevronRight className="size-5" />
-            </button>
-            <button
-                type="button"
-                disabled={isCurrent}
-                onClick={() => {
-                    haptic()
-                    setDate(new Date())
-                }}
-                aria-label={isCurrent ? undefined : "برگشت به این ماه"}
-                className={cn(
-                    "press h-8 min-w-0 rounded-full px-2 text-[14px] font-semibold transition-colors duration-200 sm:min-w-[72px]",
-                    !isCurrent && "bg-tint text-primary"
-                )}
-            >
-                <span key={date.toDateString()} className="block animate-fade-in truncate">
-                    {formatMonthTitle(date)}
-                </span>
-            </button>
-            <button
-                type="button"
-                onClick={() => go(1)}
-                disabled={isCurrent}
-                aria-label="ماه بعد"
-                className="press grid h-9 w-8 shrink-0 place-items-center text-primary transition-opacity disabled:opacity-25 min-[375px]:w-9"
-            >
-                <ChevronLeft className="size-5" />
-            </button>
-        </div>
-    )
-}
-
 // دکمهٔ برگشت صفحه‌های داخلی: اگر از داخل برنامه آمده‌ایم همان‌جا برمی‌گردد، وگرنه به صفحهٔ بالادستی
 // آیا داخل همین برنامه جابه‌جا شده‌ایم (پس history.back از برنامه بیرون نمی‌رود)
 let entryPath: string | null = null
@@ -186,7 +140,7 @@ export function AppHeader() {
                     {showMonth ? (
                         <>
                             <h1 className="sr-only">{guide.title}</h1>
-                            <MonthPicker />
+                            <MonthPicker className="glass pointer-events-auto justify-self-end" />
                         </>
                     ) : (
                         <div className="glass pointer-events-auto flex h-11 min-w-0 items-center justify-center rounded-full px-5">

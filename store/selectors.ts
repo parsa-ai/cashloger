@@ -3,17 +3,19 @@ import { useMemo } from "react"
 import { allBoxStats, holdingsValue } from "@/lib/boxes"
 import { goalBalances } from "@/lib/goals"
 import { getPersianYearMonth } from "@/lib/utils"
-import { Box, LogEntry, LogKind } from "@/lib/types"
+import { Box, LogEntry, LogKind, YearlyLog } from "@/lib/types"
 import { useLogStore } from "@/store/useChartStore"
 
 const EMPTY: LogEntry[] = []
 
 // تراکنش‌های ماه شمسیِ تاریخ داده‌شده
+export function getMonthEntries(logs: readonly YearlyLog[], { year, month }: ReturnType<typeof getPersianYearMonth>) {
+    return logs.find((y) => y.year === year)?.months.find((m) => m.month === month)?.entries ?? EMPTY
+}
+
 export function useMonthEntries(date: Date) {
-    const { year, month } = getPersianYearMonth(date)
-    return useLogStore(
-        (s) => s.logs.find((y) => y.year === year)?.months.find((m) => m.month === month)?.entries ?? EMPTY
-    )
+    const month = getPersianYearMonth(date)
+    return useLogStore((s) => getMonthEntries(s.logs, month))
 }
 
 // دسته‌های یک نوع، پرکاربردترها اول (هم‌تعدادها به ترتیب ساخت)

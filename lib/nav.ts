@@ -1,4 +1,5 @@
 export const TOOLS_PATH = "/tools"
+export const BUDGETS_PATH = "/budgets"
 
 // تب‌های اصلی برنامه به ترتیب (در راست‌به‌چپ از راست به چپ)؛ تنظیمات از بلاب بالای صفحه باز می‌شود
 export const TABS = ["/", "/logs", TOOLS_PATH] as const
@@ -12,6 +13,7 @@ const ORDER: Record<string, number> = {
     "/user": 4,
     "/categories": 5,
     "/goals": 6,
+    [BUDGETS_PATH]: 7,
 }
 
 export function routeIndex(pathname: string) {

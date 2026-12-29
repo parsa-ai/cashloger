@@ -1,12 +1,13 @@
 "use client"
 
 import { useState } from "react"
-import { ChevronLeft, FileSpreadsheet, PiggyBank, Tags, Vault, type LucideIcon } from "lucide-react"
+import { ChevronLeft, FileSpreadsheet, PiggyBank, Tags, Vault, Wallet, type LucideIcon } from "lucide-react"
 
 import { ExportSheet } from "@/components/web/ExportSheet"
 import { Group, IconTile, Row } from "@/components/web/Group"
 import { NavLink } from "@/components/web/NavLink"
 import { useViewActive } from "@/components/web/ViewActive"
+import { BUDGETS_PATH } from "@/lib/nav"
 import { haptic } from "@/lib/utils"
 import { useGoalTotals } from "@/store/selectors"
 import { useLogStore } from "@/store/useChartStore"
@@ -76,10 +77,16 @@ export function ToolsView() {
 
             <Group>
                 <Row
+                    href={BUDGETS_PATH}
+                    leading={<IconTile color="var(--primary)"><Wallet aria-hidden /></IconTile>}
+                    title="بودجه ماهیانه"
+                    subtitle="سقف ماهانه و خرج هر دسته"
+                />
+                <Row
                     href="/categories"
                     leading={<IconTile color="oklch(0.6 0.2 295)"><Tags aria-hidden /></IconTile>}
                     title="دسته‌بندی‌ها"
-                    subtitle="مدیریت دسته‌ها و بودجه‌ها"
+                    subtitle="مدیریت دسته‌های درآمد و هزینه"
                 />
                 {active && <ExportRow />}
             </Group>

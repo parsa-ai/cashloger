@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
 
 import { BoxesView } from "@/components/web/Boxes"
+import { BudgetsView } from "@/components/web/BudgetsView"
 import { CategoryManager } from "@/components/web/CategoryManager"
 import { GoalsView } from "@/components/web/Goals"
 import { HomeView } from "@/components/web/HomeView"
@@ -11,7 +12,7 @@ import { ToolsView } from "@/components/web/ToolsView"
 import { TransactionList } from "@/components/web/TransactionList"
 import { UserView } from "@/components/web/UserView"
 import { ViewActiveContext } from "@/components/web/ViewActive"
-import { routeIndex, tabIndex, TOOLS_PATH } from "@/lib/nav"
+import { BUDGETS_PATH, routeIndex, tabIndex, TOOLS_PATH } from "@/lib/nav"
 
 const VIEWS: Record<string, React.ComponentType> = {
     "/": HomeView,
@@ -20,6 +21,7 @@ const VIEWS: Record<string, React.ComponentType> = {
     "/categories": CategoryManager,
     "/goals": GoalsView,
     "/boxes": BoxesView,
+    [BUDGETS_PATH]: BudgetsView,
     [TOOLS_PATH]: ToolsView,
 }
 

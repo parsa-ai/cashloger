@@ -8,7 +8,7 @@ const NAV_TIMEOUT = 1500;
 const SHELL_CACHE = `shell-${VERSION}`;
 const STATIC_CACHE = `static-${VERSION}`;
 const PAGES_CACHE = `pages-${VERSION}`;
-const APP_PAGES = ["/", "/logs", "/tools", "/user", "/categories", "/goals", "/boxes"];
+const APP_PAGES = ["/", "/logs", "/tools", "/user", "/categories", "/goals", "/boxes", "/budgets"];
 
 const SHELL_FILES = [
     "/offline.html",

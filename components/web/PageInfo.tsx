@@ -4,7 +4,7 @@ import { useRef } from "react"
 import { Info } from "lucide-react"
 
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogNav, DialogTrigger } from "@/components/ui/dialog"
-import { ACCOUNT_PATH, TOOLS_PATH } from "@/lib/nav"
+import { ACCOUNT_PATH, BUDGETS_PATH, TOOLS_PATH } from "@/lib/nav"
 import { haptic } from "@/lib/utils"
 
 interface PageGuide {
@@ -20,7 +20,7 @@ export const PAGE_GUIDES: Readonly<Record<string, PageGuide>> = {
         tips: [
             "با فلش‌های بالای صفحه، ماه گزارش رو عوض کن.",
             "برای ثبت سریع، روی یکی از دسته‌ها بزن. برای دیدن ریز دسته‌ها، نمودار رو باز کن.",
-            "اگر برای هزینه‌هات بودجه گذاشتی، میزان مصرفش رو پایین صفحه ببین.",
+            "از «بودجه ماهیانه» در نمای هزینه‌ها، مصرف هر دسته رو در ماه انتخاب‌شده ببین.",
         ],
     },
     "/logs": {
@@ -39,6 +39,15 @@ export const PAGE_GUIDES: Readonly<Record<string, PageGuide>> = {
             "برای نگهداری طلا، ارز یا دارایی‌های دیگه، صندوق‌ها رو باز کن.",
             "برای تعیین مبلغ هدف و پیگیری پیشرفت، به اهداف پس‌انداز برو.",
             "دسته‌ها و بودجه‌ها رو مدیریت کن یا از تراکنش‌ها خروجی اکسل بگیر.",
+        ],
+    },
+    [BUDGETS_PATH]: {
+        title: "بودجه ماهیانه",
+        description: "برای هر دستهٔ هزینه یک سقف ماهانه بذار و خرج ماه انتخاب‌شده رو ببین.",
+        tips: [
+            "از «افزودن سقف جدید» دسته و مبلغ سقف ماهانه رو انتخاب کن.",
+            "برای دیدن جزئیات، ویرایش یا حذف سقف، روی کارت دسته بزن.",
+            "در شروع هر ماه، مصرف از روی هزینه‌های همان ماه حساب می‌شه و سقف دسته ثابت می‌مونه.",
         ],
     },
     "/boxes": {

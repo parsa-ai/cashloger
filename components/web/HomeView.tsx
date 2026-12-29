@@ -6,13 +6,14 @@ import { ArrowDown, ArrowUp } from "lucide-react"
 import { Dialog, DialogBody, DialogContent, DialogNav } from "@/components/ui/dialog"
 import { AnimatedNumber } from "@/components/web/AnimatedNumber"
 import { AppLoading } from "@/components/web/AppLoading"
+import { BudgetOverview } from "@/components/web/BudgetOverview"
 import { buildChartItems, CategoryBreakdown, SpendingChart } from "@/components/web/Chart"
 import { CategoryAvatar } from "@/components/web/Avatars"
-import { Group, Row } from "@/components/web/Group"
+import { Group } from "@/components/web/Group"
 import { SegmentedControl } from "@/components/web/SegmentedControl"
 import { cashBalanceAtMonth, summarizeCashFlow } from "@/lib/balance"
 import { formatMoney } from "@/lib/money"
-import { Category, LogEntry, LogKind } from "@/lib/types"
+import { LogKind } from "@/lib/types"
 import { cn, haptic, isSamePersianMonth } from "@/lib/utils"
 import { useBoxByEntry, useCategoriesByUsage, useMonthEntries } from "@/store/selectors"
 import { useLogStore } from "@/store/useChartStore"
@@ -24,30 +25,18 @@ function Stat({ label, value, kind }: { label: string; value: number; kind: LogK
     const openAdd = useUiStore((s) => s.openAdd)
     const Icon = kind === "income" ? ArrowDown : ArrowUp
     return (
-        <button
-            type="button"
-            onClick={() => {
+        <button type="button" className="press-row flex min-w-0 items-center gap-2.5 px-4 py-2.5 text-start"
+            aria-label={`ثبت ${label}`} onClick={() => {
                 haptic()
                 openAdd(kind)
-            }}
-            aria-label={`ثبت ${label}`}
-            className="press-row flex min-w-0 items-center gap-2.5 px-4 py-3 text-right"
-        >
-            <span
-                className={cn(
-                    "grid size-8 shrink-0 place-items-center rounded-full",
-                    kind === "income" ? "bg-success/12 text-success" : "bg-fill text-foreground"
-                )}
-            >
-                <Icon className="size-4" strokeWidth={2.4} />
+            }}>
+            <span className={cn("grid size-8 shrink-0 place-items-center rounded-full bg-fill", kind === "income" && "bg-success/12 text-success")}>
+                <Icon aria-hidden className="size-4" strokeWidth={2.4} />
             </span>
-            <div className="min-w-0 flex-1">
-                <p className="text-[12px] text-muted-foreground">{label}</p>
-                <p className="truncate text-[15px] font-semibold">
-                    <AnimatedNumber value={value} />
-                </p>
-            </div>
-           
+            <span className="min-w-0 space-y-0.5">
+                <span className="block text-[12px] text-muted-foreground">{label}</span>
+                <span className="block text-[15px] font-semibold wrap-break-word"><AnimatedNumber value={value} /></span>
+            </span>
         </button>
     )
 }
@@ -122,67 +111,6 @@ function CategoryChips({ kind }: { kind: LogKind }) {
     )
 }
 
-// بودجهٔ ماهانهٔ هر دسته: چقدر از آن در این ماه خرج شده
-function Budgets({ entries, categories }: { entries: LogEntry[]; categories: Category[] }) {
-    const unit = useMoneyUnit()
-    const openAdd = useUiStore((s) => s.openAdd)
-
-    const rows = useMemo(() => {
-        const spent = new Map<string, number>()
-        for (const e of entries) if (e.mode === "decrease" && e.key) spent.set(e.key, (spent.get(e.key) ?? 0) + e.visitors)
-        return categories
-            .filter((c) => c.kind === "cost" && c.budget)
-            .map((c) => ({ category: c, budget: c.budget!, spent: spent.get(c.id) ?? 0 }))
-            .sort((a, b) => b.spent / b.budget - a.spent / a.budget)
-    }, [entries, categories])
-
-    if (rows.length === 0) return null
-
-    return (
-        <Group title="بودجهٔ این ماه">
-            {rows.map(({ category, budget, spent }) => {
-                const over = spent > budget
-                const percent = Math.round((spent / budget) * 100)
-                return (
-                    <Row
-                        key={category.id}
-                        onClick={() => {
-                            haptic()
-                            openAdd("cost", category.id)
-                        }}
-                        leading={<CategoryAvatar label={category.label} color={category.color} size={32} />}
-                        title={category.label}
-                        subtitle={
-                            <span className="flex items-center gap-2">
-                                <span className="h-1 flex-1 overflow-hidden rounded-full bg-fill">
-                                    <span
-                                        className="block h-full origin-right rounded-full"
-                                        style={{
-                                            transform: `scaleX(${Math.min(spent / budget, 1)})`,
-                                            backgroundColor: over ? "var(--destructive)" : category.color,
-                                        }}
-                                    />
-                                </span>
-                                <span className={cn("num w-10 text-left", over && "text-destructive")}>
-                                    {percent.toLocaleString("fa-IR")}٪
-                                </span>
-                            </span>
-                        }
-                        trailing={
-                            <span className="text-left leading-tight">
-                                <span className={cn("num block text-[15px] font-semibold", over && "text-destructive")}>
-                                    {formatMoney(over ? spent - budget : budget - spent, unit)}
-                                </span>
-                                <span className="block text-[12px] text-muted-foreground">{over ? "بیشتر از بودجه" : "مانده"}</span>
-                            </span>
-                        }
-                    />
-                )
-            })}
-        </Group>
-    )
-}
-
 export function HomeView() {
     const kind = useUiStore((s) => s.addKind)
     const setKind = useUiStore((s) => s.setAddKind)
@@ -209,8 +137,8 @@ export function HomeView() {
 
     return (
         <div className="space-y-6 pt-2">
-            <div className="space-y-6">
-                <SummaryCard {...cashFlow} balance={balance} isCurrent={isSamePersianMonth(date, today)} />
+            <SummaryCard {...cashFlow} balance={balance} isCurrent={isSamePersianMonth(date, today)} />
+            <div className="space-y-3">
                 <SegmentedControl
                     value={kind}
                     onChange={setKind}
@@ -232,7 +160,7 @@ export function HomeView() {
                     }}
                 />
             </div>
-            {kind === "cost" && <Budgets entries={entries} categories={categories} />}
+            {kind === "cost" && <BudgetOverview categories={categories} entries={entries} date={date} />}
 
             <Dialog open={breakdownOpen && items.length > 0} onOpenChange={setBreakdownOpen}>
                 <DialogContent>

@@ -14,6 +14,7 @@ export function MoneyInput({
     placeholder,
     label,
     autoFocus,
+    maxDigits,
     className,
 }: {
     value: number | null
@@ -21,6 +22,7 @@ export function MoneyInput({
     placeholder?: string
     label: string
     autoFocus?: boolean
+    maxDigits?: number
     className?: string
 }) {
     const unit = useMoneyUnit()
@@ -38,7 +40,7 @@ export function MoneyInput({
             <input
                 value={formatInput(text)}
                 onChange={(e) => {
-                    const next = cleanInput(e.target.value, unit)
+                    const next = cleanInput(e.target.value, unit, maxDigits)
                     const amount = next ? fromUnit(Number(next), unit) : 0
                     const nextValue = amount > 0 ? amount : null
                     setText(next)
