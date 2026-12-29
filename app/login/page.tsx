@@ -26,7 +26,7 @@ const MASCOT = 'کش لاگر'
 
 const inputClass = 'h-11 w-full bg-transparent text-[15px] outline-none placeholder:text-muted-foreground/70'
 const configuredOtpLength = process.env.NEXT_PUBLIC_SUPABASE_EMAIL_OTP_LENGTH ?? ''
-const otpLength = /^(?:[6-9]|10)$/.test(configuredOtpLength) ? Number(configuredOtpLength) : 6
+const otpLength = /^(?:[6-9]|10)$/.test(configuredOtpLength) ? Number(configuredOtpLength) : 8
 
 function cleanOtp(value: string) {
   return value

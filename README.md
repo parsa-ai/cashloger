@@ -43,6 +43,6 @@ Vercel uses `x-vercel-forwarded-for` by default. On another host, set `SUPABASE_
 
 Turn on **Confirm email** for the Supabase Email provider. Under **Authentication → Email Templates**, use [confirmation.html](supabase/templates/confirmation.html) for **Confirm sign up**. It emails a one-time code that users enter in the same Cashlog app where they signed up. Deploy the app with the code-entry form before switching the hosted template.
 
-The form uses six digits by default. If you change the Email OTP length in Supabase, set `NEXT_PUBLIC_SUPABASE_EMAIL_OTP_LENGTH` to the same value before building the app.
+Cashlog’s confirmation form defaults to eight digits to match the project’s email codes. If you change the Email OTP length in Supabase, set `NEXT_PUBLIC_SUPABASE_EMAIL_OTP_LENGTH` to the same value before building the app.
 
 Set the Supabase **Site URL** to the deployed Cashlog origin. Use [recovery.html](supabase/templates/recovery.html) for the **Reset password** template and keep `/auth/callback` allowed for Google sign-in and previously sent email links.
