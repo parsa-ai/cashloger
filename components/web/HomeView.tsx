@@ -25,7 +25,7 @@ function SummaryAmount({ value, visible }: { value: number; visible: boolean }) 
     if (visible) return <AnimatedNumber value={value} />
     return (
         <>
-            <span aria-hidden className="tracking-wider">••••</span>
+            <span aria-hidden className="tracking-wider">*****</span>
             <span className="sr-only">مبلغ پنهان است</span>
         </>
     )
