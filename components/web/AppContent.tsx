@@ -46,9 +46,9 @@ function AppFrame({ children }: { children: React.ReactNode }) {
     }, [])
 
     const frame = (
-        <div className="flex min-h-app flex-col">
+        <div className="flex min-h-dvh flex-col">
             <AppHeader />
-            <main className="mx-auto w-full max-w-2xl flex-1 overflow-x-clip px-4 pt-[calc(env(safe-area-inset-top)+68px)] pb-[calc(max(env(safe-area-inset-bottom),12px)+96px)]">
+            <main className="mx-auto w-full max-w-2xl flex-1 overflow-x-clip px-4 pt-(--app-content-top) pb-(--app-content-bottom) [--app-content-top:calc(env(safe-area-inset-top)+68px)] [--app-content-bottom:calc(max(env(safe-area-inset-bottom),12px)+96px)]">
                 {!accountLocked && (
                     <SwipeNav>
                         <AppViews>{children}</AppViews>

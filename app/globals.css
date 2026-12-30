@@ -181,7 +181,6 @@
   /* حس برنامه: بدون کشیدگی صفحه، بدون انتخاب متن، بدون زوم با دوبار لمس */
   html,
   body {
-    min-height: var(--app-viewport-height);
     overscroll-behavior: none;
   }
 

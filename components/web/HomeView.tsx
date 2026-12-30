@@ -156,7 +156,7 @@ export function HomeView() {
         [entries, categories, kind, boxByEntry]
     )
 
-    if (isLoading) return <AppLoading className="min-h-64" />
+    if (isLoading) return <AppLoading className="min-h-[calc(100dvh-var(--app-content-top)-var(--app-content-bottom))]" />
 
     return (
         <div className="space-y-6 pt-2">
